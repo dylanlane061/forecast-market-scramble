@@ -34,6 +34,16 @@ const LEGS = [
  * make it their open lane. Only one slow thing is on screen at a time, so every row has two
  * lanes to work with, one of which stays open.
  */
+/** Overhead aisle signs that drift past on the way. The last one is where you're going. */
+const SIGNS = [
+  ['AISLE 2', 'CANNED HOPE'],
+  ['AISLE 3', 'BATTERIES (0)'],
+  ['AISLE 4', 'PANIC'],
+  ['AISLE 6', 'SHOVELS (1)'],
+  ['AISLE 7', 'CANDLES & PRAYERS'],
+  ['AISLE 8', 'TOILET PAPER (LOL)'],
+] as const;
+
 const GRANDMA_EXTRA = -30;
 const GRANDMA_EVERY = [5.5, 8] as const;
 
@@ -57,6 +67,9 @@ export class DashScene extends Phaser.Scene {
   private started = false;
   private distText!: Phaser.GameObjects.Text;
   private counts!: Phaser.GameObjects.Text;
+  private signs: Phaser.GameObjects.Container[] = [];
+  private signIn = 2.5;
+  private signIdx = 0;
 
   constructor() {
     super('Dash');
@@ -75,16 +88,17 @@ export class DashScene extends Phaser.Scene {
     this.ramCool = 0;
     this.finished = false;
     this.started = false;
+    this.signs = [];
+    this.signIn = 2.5;
+    this.signIdx = 0;
   }
 
   create(): void {
     this.cameras.main.fadeIn(200);
     this.floor = this.add.tileSprite(44, 0, 182, H, 'floor').setOrigin(0).setTileScale(2);
-    this.shelvesL = this.add.tileSprite(0, 0, 34, H / 1.3, 'shelf-top').setOrigin(0).setScale(1.3);
-    this.shelvesR = this.add.tileSprite(W - 44.2, 0, 34, H / 1.3, 'shelf-top').setOrigin(0).setScale(1.3);
-    const lines = this.add.graphics();
-    lines.fillStyle(0xf4f4f4, 0.15);
-    lines.fillRect(106, 0, 2, H).fillRect(163, 0, 2, H);
+    // Shelving down both sides, stocked, with the white shelf edge facing the aisle.
+    this.shelvesL = this.add.tileSprite(0, 0, 44, H, 'shelf-side').setOrigin(0).setTileScale(2);
+    this.shelvesR = this.add.tileSprite(W - 44, 0, 44, H, 'shelf-side-r').setOrigin(0).setTileScale(2);
     this.me = this.add.image(LANES[1], PLAYER_Y, 'cart-me').setScale(2).setDepth(50);
     this.hud = new Hud(this);
     this.distText = txt(this, W / 2, 40, '', 8, C.text, { align: 'center' }).setDepth(801);
@@ -143,7 +157,7 @@ export class DashScene extends Phaser.Scene {
     if (!this.started || this.finished) return false;
     for (const o of this.obs) {
       if (o.done) continue;
-      if (Math.abs(o.spr.x - x) > 22 || Math.abs(o.spr.y - y) > 30) continue;
+      if (Math.abs(o.spr.x - x) > 26 || Math.abs(o.spr.y - y) > 42) continue;
       if (o.kind === 'cart') {
         this.ram(o);
         return true;
@@ -187,7 +201,7 @@ export class DashScene extends Phaser.Scene {
 
   /** The lane a slow thing on screen is holding, or -1. */
   private reserved(): number {
-    for (const o of this.obs) if (!o.done && (o.kind === 'grandma' || o.kind === 'puddle') && o.spr.y < H + 30) return o.lane;
+    for (const o of this.obs) if (!o.done && (o.kind === 'grandma' || o.kind === 'puddle') && o.spr.y < H + 40) return o.lane;
     return -1;
   }
 
@@ -215,10 +229,10 @@ export class DashScene extends Phaser.Scene {
 
   private add1(kind: Kind, lane: number): void {
     const key = kind === 'cart' ? (Math.random() < 0.5 ? 'cart-them' : 'cart-them2') : kind;
-    const spr = this.add.image(LANES[lane], -30, key).setScale(2).setDepth(40);
+    const spr = this.add.image(LANES[lane], -40, key).setScale(2).setDepth(40);
     const extra = kind === 'cart' ? LEGS[this.leg].cart : kind === 'grandma' ? GRANDMA_EXTRA : 0;
     this.obs.push({ spr, kind, lane, extra, done: false });
-    if (kind === 'grandma' && Math.random() < 0.6) this.time.delayedCall(900, () => spr.active && say(this, spr.x, spr.y - 40, line(GRANDMA), 1400));
+    if (kind === 'grandma' && Math.random() < 0.6) this.time.delayedCall(900, () => spr.active && say(this, spr.x, spr.y - 60, line(GRANDMA), 1400));
   }
 
   private hit(o: Ob): void {
@@ -257,7 +271,7 @@ export class DashScene extends Phaser.Scene {
     } else pop(this, this.me.x, PLAYER_Y - 50, o.kind === 'grandma' ? 'SHE GOT YOU' : 'OOF! -2 SEC', C.red);
     if (o.kind === 'grandma') {
       // She does not stop. She was never going to stop. She scoots on past you.
-      say(this, o.spr.x, o.spr.y - 40, line(GRANDMA), 1400);
+      say(this, o.spr.x, o.spr.y - 60, line(GRANDMA), 1400);
       const side = this.lane === 0 ? 1 : this.lane === 2 ? -1 : Math.random() < 0.5 ? -1 : 1;
       this.tweens.add({ targets: o.spr, x: o.spr.x + side * 50, y: o.spr.y - 160, duration: 900, ease: 'Sine.Out' });
       this.tweens.add({ targets: o.spr, alpha: 0, delay: 600, duration: 300, onComplete: () => o.spr.destroy() });
@@ -277,9 +291,16 @@ export class DashScene extends Phaser.Scene {
     this.ramCool = Math.max(0, this.ramCool - dt);
     const speed = this.finished ? SPEED * 1.2 : this.stunned > 0 ? SPEED * 0.3 : SPEED;
     this.travelled += speed * dt;
-    this.floor.tilePositionY -= speed * dt;
-    this.shelvesL.tilePositionY -= (speed * dt) / 1.3;
-    this.shelvesR.tilePositionY -= (speed * dt) / 1.3;
+    // Tile scroll is in texture pixels, and the tiles are shown at 2x.
+    this.floor.tilePositionY -= (speed * dt) / 2;
+    this.shelvesL.tilePositionY -= (speed * dt) / 2;
+    this.shelvesR.tilePositionY -= (speed * dt) / 2;
+    for (const sg of this.signs) sg.y += speed * dt;
+    this.signs = this.signs.filter((sg) => (sg.y > H + 40 ? (sg.destroy(), false) : true));
+    if (!this.finished) {
+      this.signIn -= dt;
+      if (this.signIn <= 0) this.hangSign();
+    }
     this.me.setAlpha(this.stunned > 0 ? (Math.floor(this.stunned * 12) % 2 ? 0.4 : 1) : 1);
 
     const leg = LEGS[this.leg];
@@ -295,7 +316,7 @@ export class DashScene extends Phaser.Scene {
     for (const o of this.obs) {
       if (o.done) continue;
       o.spr.y += (speed + o.extra) * dt;
-      if (Math.abs(o.spr.x - this.me.x) < 22 && Math.abs(o.spr.y - PLAYER_Y) < (o.kind === 'puddle' || o.kind === 'coupon' || o.kind === 'snack' ? 26 : 40)) this.hit(o);
+      if (Math.abs(o.spr.x - this.me.x) < 22 && Math.abs(o.spr.y - PLAYER_Y) < (o.kind === 'puddle' || o.kind === 'coupon' || o.kind === 'snack' ? 30 : 54)) this.hit(o);
       if (o.spr.y > H + 40) {
         o.done = true;
         o.spr.destroy();
@@ -303,6 +324,21 @@ export class DashScene extends Phaser.Scene {
     }
     this.obs = this.obs.filter((o) => !o.done || o.spr.active);
     if (!this.finished && this.travelled >= total) this.finish();
+  }
+
+  /** An overhead sign hangs across the aisle and drifts past, so the aisle reads as a store. */
+  private hangSign(): void {
+    this.signIn = 5.5;
+    const [a, b] = SIGNS[(this.leg * 3 + this.signIdx++) % SIGNS.length];
+    const c = this.add.container(W / 2, -24).setDepth(45);
+    const chainL = this.add.rectangle(-60, -18, 2, 12, 0x566c86);
+    const chainR = this.add.rectangle(60, -18, 2, 12, 0x566c86);
+    const plate = this.add.rectangle(0, 0, 150, 30, 0x29366f).setStrokeStyle(2, 0xf4f4f4);
+    const t1 = txt(this, 0, -11, a, 8, C.gold, { align: 'center', stroke: false });
+    const t2 = txt(this, 0, 1, b, 8, C.text, { align: 'center', stroke: false });
+    c.add([chainL, chainR, plate, t1, t2]);
+    c.setAlpha(0.92);
+    this.signs.push(c);
   }
 
   private finish(): void {

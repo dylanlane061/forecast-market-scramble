@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { C, H, LEVEL1, TOUCH, W } from '../config';
 import { sfx } from '../systems/audio';
-import { LOT_CAPTIONS, WEATHERMAN } from '../systems/lines';
+import { LOT_CAPTIONS, TICKER, WEATHERMAN } from '../systems/lines';
 import { txt } from '../systems/text';
 
 /**
@@ -48,26 +48,43 @@ export class IntroScene extends Phaser.Scene {
   private tv(): void {
     this.layer = this.add.container(0, 0);
     const cx = W / 2;
-    const ty = 150;
-    const screen = this.add.rectangle(cx, ty - 8, 224, 176, 0x29366f);
-    const banner = this.add.rectangle(cx, ty - 88, 224, 16, 0xb13e53);
-    const bannerT = txt(this, cx, ty - 92, 'WINTER CATASTROPHE', 8, C.text, { align: 'center', stroke: false });
+    // The screen is x 23..247, y 58..234; the bezel is drawn last, over the edges.
+    const screen = this.add.rectangle(cx, 146, 224, 176, 0x29366f);
+    const banner = this.add.rectangle(cx, 66, 224, 16, 0xb13e53);
+    const bannerT = txt(this, cx, 62, 'WINTER CATASTROPHE', 8, C.text, { align: 'center', stroke: false });
     this.tweens.add({ targets: banner, fillAlpha: 0.5, yoyo: true, repeat: -1, duration: 300 });
-    // The "map": a blob of state with a frankly enormous snowflake on it.
-    const map = this.add.graphics();
-    map.fillStyle(0x38b764, 1).fillRect(cx - 20, ty - 70, 116, 96);
-    map.fillStyle(0x333c57, 1).fillRect(cx - 20, ty - 70, 116, 6).fillRect(cx + 90, ty - 70, 6, 96);
-    const flake = this.add.image(cx + 38, ty - 26, 'bigflake').setScale(4);
-    this.tweens.add({ targets: flake, angle: 360, duration: 6000, repeat: -1 });
-    const amount = txt(this, cx + 38, ty + 6, '1/4 IN.', 16, C.red, { align: 'center' });
-    this.tweens.add({ targets: amount, scale: 1.25, yoyo: true, repeat: -1, duration: 260 });
-    const logo = txt(this, cx - 104, ty - 74, 'STORM\nTEAM 4', 8, C.gold);
-    const live = txt(this, cx + 104, ty - 74, 'LIVE', 8, C.red, { align: 'right' });
+    const logo = txt(this, 28, 80, 'STORM\nTEAM 4', 8, C.gold, { stroke: false });
+    const live = txt(this, 242, 80, 'LIVE', 8, C.red, { align: 'right', stroke: false });
     this.tweens.add({ targets: live, alpha: 0, yoyo: true, repeat: -1, duration: 400 });
-    const man = this.add.image(cx - 64, ty + 36, 'weatherman').setScale(2.2);
+    // The map: the whole state, under one enormous radar blob.
+    const dop = txt(this, 194, 92, 'DOPPLER 9000', 8, C.text, { align: 'center', stroke: false });
+    const map = this.add.image(194, 146, 'armap').setScale(2);
+    const flake = this.add.image(194, 140, 'bigflake').setScale(3);
+    this.tweens.add({ targets: flake, angle: 360, duration: 6000, repeat: -1 });
+    const amount = txt(this, 190, 190, '1/4 IN.', 16, C.red, { align: 'center' });
+    this.tweens.add({ targets: amount, scale: 1.1, yoyo: true, repeat: -1, duration: 260 });
+    const man = this.add.image(70, 178, 'weatherman').setScale(2);
     this.tweens.add({ targets: man, x: man.x + 1, yoyo: true, repeat: -1, duration: 60 }); // trembling
-    const frame = this.add.image(cx, ty, 'tv');
-    this.layer.add([screen, banner, bannerT, map, flake, amount, logo, live, man, frame]);
+    // Lower third: BREAKING, then the news crawl.
+    const crawlBand = this.add.rectangle(cx, 225, 224, 18, 0x1a1c2c);
+    const tag = this.add.rectangle(48, 225, 50, 18, 0xb13e53);
+    const tagT = txt(this, 48, 221, 'NEWS', 8, C.text, { align: 'center', stroke: false });
+    const crawl = txt(this, 247, 221, TICKER, 8, C.gold, { stroke: false });
+    const left = 74;
+    const right = 247;
+    const scroll = (_t: number, ms: number): void => {
+      if (!crawl.active) return;
+      crawl.x -= ms * 0.045;
+      if (crawl.x + crawl.width < left) crawl.x = right;
+      const x0 = Math.max(0, left - crawl.x);
+      const x1 = Math.min(crawl.width, right - crawl.x);
+      crawl.setVisible(x1 > x0);
+      if (x1 > x0) crawl.setCrop(x0, 0, x1 - x0, crawl.height);
+    };
+    this.events.on('update', scroll);
+    this.events.once('shutdown', () => this.events.off('update', scroll));
+    const frame = this.add.image(cx, 150, 'tv');
+    this.layer.add([screen, banner, bannerT, logo, live, dop, map, flake, amount, man, crawlBand, tag, tagT, crawl, frame]);
     this.nextLine();
   }
 
@@ -79,7 +96,7 @@ export class IntroScene extends Phaser.Scene {
     }
     const s = WEATHERMAN[this.lineIdx++];
     this.caption?.destroy();
-    this.caption = txt(this, W / 2, 278, '', 8, C.text, { align: 'center', wrap: 240 });
+    this.caption = txt(this, W / 2, 262, '', 16, C.text, { align: 'center', wrap: 250 });
     let n = 0;
     const type = this.time.addEvent({
       delay: 28,
@@ -95,11 +112,11 @@ export class IntroScene extends Phaser.Scene {
       sfx.alarm();
       this.tweens.add({ targets: this.layer, scale: 1.08, x: -W * 0.04, y: -12, duration: 600 });
     }
-    this.lineTimer = this.time.delayedCall(1300 + s.length * 40, () => {
+    this.lineTimer = this.time.delayedCall(1800 + s.length * 55, () => {
       type.remove();
       this.nextLine();
     });
-    txt(this, W / 2, H - 30, TOUCH ? 'TAP TO CONTINUE' : 'SPACE TO CONTINUE', 8, C.dim, { align: 'center' }).setName('hint');
+    if (!this.children.getByName('hint')) txt(this, W / 2, H - 30, TOUCH ? 'TAP TO CONTINUE' : 'SPACE TO CONTINUE', 8, C.dim, { align: 'center' }).setName('hint');
   }
 
   /* ---------- Part 2: the parking lot ---------- */
@@ -116,39 +133,57 @@ export class IntroScene extends Phaser.Scene {
     const g = this.add.graphics();
     // Distant skyline, which is on fire, a little, for reasons nobody can explain.
     g.fillStyle(0x1a1c2c, 1);
-    for (let x = 0; x < W; x += 18) g.fillRect(x, 230 - ((x * 7) % 30), 14, 80);
-    for (const [fx, fy] of [[20, 226], [64, 214], [112, 222], [150, 210], [240, 220]] as const) {
-      this.add.circle(fx, fy, 10, 0xef7d57, 0.25);
-      this.add.sprite(fx, fy, 'flame0').play('burn').setScale(1.5);
+    for (let x = 0; x < W; x += 18) g.fillRect(x, 200 - ((x * 7) % 34), 14, 110);
+    for (const [fx, fy] of [[14, 178], [100, 170], [128, 186]] as const) {
+      this.add.circle(fx, fy, 14, 0xef7d57, 0.25);
+      this.add.sprite(fx, fy, 'flame0').play('burn').setScale(2);
     }
+    // Asphalt, stall lines, and a lamp post that has seen things.
     g.fillStyle(0x333c57, 1).fillRect(0, 300, W, H - 300);
     g.fillStyle(0x566c86, 1);
-    for (let x = 6; x < W; x += 40) g.fillRect(x, 330, 20, 3);
-    // The store.
-    this.add.image(204, 255, 'store');
-    txt(this, 204, 207, "BIG JIM'S", 8, C.gold, { align: 'center', stroke: false });
-    txt(this, 204, 218, 'SUPERMART', 8, C.red, { align: 'center', stroke: false });
+    for (let x = 10; x < W; x += 44) g.fillRect(x, 304, 2, 26).fillRect(x, 410, 2, 26);
+    g.fillStyle(0x566c86, 1).fillRect(128, 176, 4, 126);
+    g.fillRect(124, 172, 16, 4);
+    const lamp = this.add.rectangle(136, 178, 8, 4, 0xffcd75);
+    this.tweens.add({ targets: lamp, alpha: 0.2, yoyo: true, repeat: -1, duration: 90, repeatDelay: 900 });
+    // The store, with a real sign.
+    this.add.image(200, 244, 'store').setScale(2);
+    txt(this, 200, 191, "BIG JIM'S", 8, C.gold, { align: 'center', stroke: false });
+    const mart = txt(this, 200, 202, 'SUPERMART', 8, C.text, { align: 'center', stroke: false });
+    this.tweens.add({ targets: mart, alpha: 0.3, yoyo: true, repeat: -1, duration: 60, repeatDelay: 1400 });
     // The pile of cars. Nobody knows how. Everyone was there.
     const pile: [string, number, number, number, boolean][] = [
-      ['car-a', 52, 314, 0, false],
-      ['car-b', 92, 312, -8, false],
-      ['car-c', 60, 297, 12, true],
-      ['car-d', 82, 281, -20, false],
-      ['car-b', 66, 266, 90, false],
+      ['car-a', 30, 290, 0, false],
+      ['car-c', 80, 292, -4, false],
+      ['car-b', 52, 268, 12, true],
+      ['car-e', 96, 266, -10, false],
+      ['car-d', 34, 246, -24, false],
+      ['car-a', 76, 240, 18, true],
+      ['car-b', 56, 214, 90, false],
     ];
-    for (const [k, x, y, a, flip] of pile) this.add.image(x, y, k).setAngle(a).setFlipY(flip);
-    this.add.sprite(66, 244, 'flame0').play('burn').setScale(2);
+    for (const [k, x, y, a, flip] of pile) this.add.image(x, y, k).setScale(2).setAngle(a).setFlipY(flip);
+    this.add.image(88, 214, 'lot-cart').setScale(2).setAngle(-30); // and a cart on top, somehow
+    this.add.circle(56, 186, 16, 0xef7d57, 0.3);
+    this.add.sprite(56, 186, 'flame0').play('burn').setScale(3);
+    this.add.sprite(98, 252, 'flame1').play('burn').setScale(2);
+    // Carts everywhere.
+    for (const [x, y, a] of [[160, 330, 20], [238, 352, -70], [24, 430, 110], [200, 448, -15]] as const) this.add.image(x, y, 'lot-cart').setScale(2).setAngle(a);
+    // A crowd jammed in the doors, going nowhere, loudly.
+    for (let i = 0; i < 6; i++) {
+      const p = this.add.sprite(184 + i * 7, 296 - (i % 2) * 6, i % 2 ? 'runB0' : 'run0').play(i % 2 ? 'run-b' : 'run-a').setScale(2);
+      this.tweens.add({ targets: p, x: p.x + (i % 2 ? 3 : -3), yoyo: true, repeat: -1, duration: 90 + i * 13 });
+    }
     // People. Running. Always running.
     const spawn = (): void => {
       const left = Math.random() < 0.7;
-      const y = 300 + Math.random() * 40;
+      const y = 316 + Math.random() * 110;
       const k = Math.random() < 0.5 ? 'run-a' : 'run-b';
-      const p = this.add.sprite(left ? -10 : W + 10, y, 'run0').play(k).setFlipX(!left);
-      this.tweens.add({ targets: p, x: 204, y: 296, duration: 900 + Math.random() * 900, onComplete: () => p.destroy() });
+      const p = this.add.sprite(left ? -10 : W + 10, y, 'run0').play(k).setFlipX(!left).setScale(2);
+      this.tweens.add({ targets: p, x: 200, y: 300, duration: 900 + Math.random() * 900, onComplete: () => p.destroy() });
     };
-    this.lotTimers.push(this.time.addEvent({ delay: 140, loop: true, callback: spawn }));
+    this.lotTimers.push(this.time.addEvent({ delay: 160, loop: true, callback: spawn }));
     // You arrive.
-    const car = this.add.image(-50, 322, 'car-me').setScale(1.2);
+    const car = this.add.image(-50, 352, 'car-me').setScale(2);
     this.tweens.add({
       targets: car,
       x: 136,
@@ -168,12 +203,12 @@ export class IntroScene extends Phaser.Scene {
           const door = this.add.rectangle(car.x + 4, car.y - 6, 3, 12, 0x3b5dc9).setOrigin(0, 0.5);
           this.tweens.add({ targets: door, scaleX: 4, duration: 120 });
           this.say(1);
-          const me = this.add.sprite(car.x + 10, 312, 'me0').play('run-me').setScale(1.4);
+          const me = this.add.sprite(car.x + 10, 344, 'me0').play('run-me').setScale(2);
           this.time.delayedCall(500, () => this.say(2));
           this.tweens.add({
             targets: me,
-            x: 204,
-            y: 298,
+            x: 200,
+            y: 300,
             duration: 1000,
             delay: 250,
             onComplete: () => {
@@ -190,7 +225,7 @@ export class IntroScene extends Phaser.Scene {
   }
 
   private say(i: number): void {
-    txt(this, 14, 372 + i * 22, LOT_CAPTIONS[i], i === 2 ? 16 : 8, i === 2 ? C.gold : C.text);
+    txt(this, 14, 384 + i * 26, LOT_CAPTIONS[i], 16, i === 2 ? C.gold : C.text);
   }
 
   private puff(x: number, y: number, col: number): void {

@@ -17,9 +17,9 @@ export const TICKER =
   'SCHOOLS CLOSED THRU THURSDAY  *  GOVERNOR: "HOLD YOUR LOVED ONES"  *  0.0 IN. ON THE GROUND  *  LOCAL MAN BUYS 40 LBS OF BOLOGNA  *  CHURCHES OFFER EMERGENCY CASSEROLE LINE  *  DEALERSHIP SOLD OUT OF TRUCKS WITH 4WD AND OPINIONS  *  ';
 
 export const LOT_CAPTIONS = [
-  'Engine: still running.',
+  'Engine: running.',
   'Door: wide open.',
-  'Priorities: correct.',
+  'Priorities:\ncorrect.',
 ] as const;
 
 /** What a shopper wails when you win an item off them. */

@@ -39,6 +39,9 @@ interface Raid {
   spr: Phaser.GameObjects.Image;
   chain: Phaser.Tweens.TweenChain;
   done: boolean;
+  /** The "!" over the cart and the TAP THE HAND label. */
+  alarm: Phaser.GameObjects.GameObject[];
+  flash: Phaser.Time.TimerEvent;
 }
 
 const COLS = [46, 104, 166, 224];
@@ -62,6 +65,8 @@ const STATIONS = {
     reachMs: 1400,
     bumpWarnMs: 1250,
     tugPull: 24,
+    /** Cart raid: creep in, back off, wait, lunge (ms). */
+    raid: [2400, 600, 550, 450],
   },
   bread: {
     sign: 'BREAD',
@@ -75,6 +80,7 @@ const STATIONS = {
     reachMs: 1050,
     bumpWarnMs: 950,
     tugPull: 32,
+    raid: [2000, 500, 450, 380],
   },
 } as const;
 
@@ -98,6 +104,8 @@ export class ShelfScene extends Phaser.Scene {
   private done = false;
   private started = false;
   private bumped = false;
+  private warnedRaid = false;
+  private pile: Phaser.GameObjects.Image[] = [];
 
   constructor() {
     super('Shelf');
@@ -118,6 +126,8 @@ export class ShelfScene extends Phaser.Scene {
     this.done = false;
     this.started = false;
     this.bumped = false;
+    this.warnedRaid = false;
+    this.pile = [];
   }
 
   private get st() {
@@ -142,7 +152,7 @@ export class ShelfScene extends Phaser.Scene {
     for (const s of start) this.stock(s, false);
 
     this.cart = this.add.image(CART_X, CART_Y, 'cart-front').setScale(2).setDepth(60);
-    this.cartText = txt(this, CART_X, CART_Y - 46, '', 8, C.gold, { align: 'center' }).setDepth(61);
+    this.cartText = txt(this, CART_X, CART_Y - 74, '', 16, C.gold, { align: 'center' }).setDepth(61);
     this.me = this.add.image(ME_X, ME_Y, 'player-back').setScale(2).setDepth(70);
     this.hud = new Hud(this);
     this.hint = txt(this, W / 2, H - 14, '', 8, C.dim, { align: 'center' }).setDepth(801);
@@ -217,6 +227,14 @@ export class ShelfScene extends Phaser.Scene {
   private refreshCart(): void {
     const name = this.item === 'milk' ? 'MILK' : 'BREAD';
     this.cartText.setText(`${name}\n${this.count}/${this.quota}`);
+    // Show the haul piling up in the cart, behind its wires: up to six, then it's just full.
+    const want = Math.min(6, this.count);
+    while (this.pile.length > want) this.pile.pop()!.destroy();
+    while (this.pile.length < want) {
+      const i = this.pile.length;
+      const spr = this.add.image(CART_X - 20 + (i % 3) * 20, CART_Y - 6 - Math.floor(i / 3) * 14, this.item).setDepth(59).setAngle(i % 2 ? 8 : -8);
+      this.pile.push(spr);
+    }
   }
 
   /* ---------- Stock ---------- */
@@ -246,7 +264,8 @@ export class ShelfScene extends Phaser.Scene {
       return true;
     }
     // Swat the cart thief first: it's the most urgent thing on screen.
-    if (this.raid && !this.raid.done && Math.abs(x - this.raid.spr.x) < 26 && y > this.raid.spr.y - 30 && y < this.raid.spr.y + 60) {
+    // A big target: anywhere round the cart or the hand counts, so a quick thumb lands it.
+    if (this.raid && !this.raid.done && x < CART_X + 72 && y > CART_Y - 90) {
       this.swatRaid();
       return true;
     }
@@ -534,21 +553,38 @@ export class ShelfScene extends Phaser.Scene {
     } else pop(this, this.me.x, ME_Y - 80, 'OOF!', C.red, 16);
   }
 
-  /** A hand creeps toward your cart, backs off, then lunges. Swat it. */
+  /** A hand creeps toward your cart, backs off, then lunges. The cart flashes and a "!" goes up. Swat it. */
   private sendRaid(): void {
+    const [creep, back, wait, lunge] = this.st.raid;
     const spr = this.add.image(CART_X + 6, H + 50, this.st.hand).setScale(2).setDepth(62).setAngle(-90).setOrigin(1, 0.5);
-    // Creeps up slowly... thinks better of it... then lunges.
     const chain = this.tweens.chain({
       targets: spr,
       tweens: [
-        { y: CART_Y + 40, duration: 1600, ease: 'Sine.Out' },
-        { y: CART_Y + 62, duration: 450, ease: 'Sine.InOut' },
-        { y: CART_Y + 62, duration: 380 },
-        { y: CART_Y + 2, duration: 220, ease: 'Quad.In' },
+        { y: CART_Y + 40, duration: creep, ease: 'Sine.Out' },
+        { y: CART_Y + 64, duration: back, ease: 'Sine.InOut' },
+        { y: CART_Y + 64, duration: wait },
+        { y: CART_Y + 2, duration: lunge, ease: 'Quad.In' },
       ],
       onComplete: () => this.raidLands(),
     });
-    this.raid = { spr, chain, done: false };
+    // Telegraph it: a warning sign over the cart, the cart flashing red, and plain words.
+    const sign = this.add.image(CART_X + 52, CART_Y - 36, 'warn').setScale(2).setDepth(90);
+    this.tweens.add({ targets: sign, scale: 2.6, yoyo: true, repeat: -1, duration: 150 });
+    const first = run.swats === 0 && !this.warnedRaid;
+    this.warnedRaid = true;
+    const label = txt(this, CART_X + 56, CART_Y - 104, TOUCH ? 'TAP THE\nHAND!' : 'CLICK THE\nHAND!', first ? 16 : 8, C.red, { align: 'center' }).setDepth(91);
+    this.tweens.add({ targets: label, alpha: 0.4, yoyo: true, repeat: -1, duration: 200 });
+    let on = false;
+    const flash = this.time.addEvent({ delay: 160, loop: true, callback: () => ((on = !on) ? this.cart.setTint(0xef7d57) : this.cart.clearTint()) });
+    sfx.alarm();
+    this.raid = { spr, chain, done: false, alarm: [sign, label], flash };
+  }
+
+  /** Take down the raid's warning sign, label and flashing. */
+  private calmRaid(r: Raid): void {
+    r.flash.remove();
+    this.cart.clearTint();
+    for (const o of r.alarm) o.destroy();
   }
 
   private swatRaid(): void {
@@ -556,6 +592,7 @@ export class ShelfScene extends Phaser.Scene {
     if (!r || r.done) return;
     r.done = true;
     r.chain.stop();
+    this.calmRaid(r);
     run.swats++;
     run.score += 100;
     sfx.swat();
@@ -570,6 +607,7 @@ export class ShelfScene extends Phaser.Scene {
     const r = this.raid;
     if (!r || r.done) return;
     r.done = true;
+    this.calmRaid(r);
     this.raid = null;
     if (this.count <= 0 || this.done) {
       this.tweens.add({ targets: r.spr, y: H + 80, duration: 300, onComplete: () => r.spr.destroy() });
@@ -604,7 +642,7 @@ export class ShelfScene extends Phaser.Scene {
     this.bump?.timer.remove();
     if (this.bump) this.bump.body.destroy(), this.bump.sign.destroy();
     this.bump = null;
-    if (this.raid) this.raid.chain.stop(), this.raid.spr.destroy();
+    if (this.raid) this.raid.chain.stop(), this.calmRaid(this.raid), this.raid.spr.destroy();
     this.raid = null;
     for (const h of this.hands) if (h.state !== 'gone') this.retreatHand(h, 200);
     sfx.win();

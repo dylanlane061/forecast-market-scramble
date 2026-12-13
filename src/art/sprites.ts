@@ -12,7 +12,7 @@ import { BAYER4, PAL } from './palette';
 
 type Ctx = CanvasRenderingContext2D;
 
-const NO_OUTLINE = new Set(['floor', 'shelf', 'shelf-top', 'tv', 'store', 'px', 'flake', 'bigflake', 'nightsky', 'nightsky-tall']);
+const NO_OUTLINE = new Set(['floor', 'shelf', 'shelf-side', 'shelf-side-r', 'tv', 'store', 'px', 'flake', 'bigflake', 'nightsky', 'nightsky-tall']);
 
 function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   const cv = document.createElement('canvas');
@@ -77,34 +77,54 @@ function r(c: Ctx, x: number, y: number, w: number, h: number, col: string): voi
 
 const INK = PAL.ink;
 
+/** A 3x5 pixel font (N is 4x5) for labels on the art itself (MILK on the jug, BREAD on the bag). */
+const GLYPHS: Record<string, string> = {
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110',
+  E: '111100110100111', F: '111100110100100', G: '011100101101011', H: '101101111101101',
+  I: '111010010010111', K: '101101110101101', L: '100100100100111', M: '101111111101101',
+  N: '10011101101110011001', O: '111101101101111', P: '110101110100100', R: '110101110101101',
+  S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010',
+  W: '101101111111101', X: '101101010101101', Y: '101101010010010',
+  '0': '111101101101111', '1': '010110010010111', '4': '101101111001001', '5': '111100110001110',
+  '9': '111101111001111', '%': '101001010100101', '!': '010010010000010', '?': '110001010000010',
+  '/': '001001010100100', '.': '000000000000010', ' ': '000000000000000',
+};
+
+function tiny(c: Ctx, x: number, y: number, s: string, col: string): void {
+  c.fillStyle = col;
+  for (const ch of s) {
+    const g = GLYPHS[ch] ?? GLYPHS[' '];
+    const w = g.length / 5; // most glyphs are 3 wide; N needs 4 to read as N
+    for (let i = 0; i < g.length; i++) if (g[i] === '1') c.fillRect(x + (i % w), y + Math.floor(i / w), 1, 1);
+    x += w + 1;
+  }
+}
+
 /* ---------- Items ---------- */
 
 function milk(c: Ctx): void {
-  // 14 x 18 gallon jug
-  r(c, 4, 0, 6, 3, '#3b5dc9'); // cap
-  r(c, 3, 3, 8, 2, INK);
-  r(c, 4, 3, 6, 2, '#f4f4f4');
-  r(c, 1, 5, 12, 13, INK);
-  r(c, 2, 5, 10, 12, '#f4f4f4');
-  r(c, 9, 6, 3, 4, INK); // handle hole
-  r(c, 10, 7, 1, 2, '#f4f4f4');
-  r(c, 2, 9, 10, 5, '#3b5dc9'); // label
-  r(c, 3, 10, 3, 1, '#f4f4f4');
-  r(c, 3, 12, 6, 1, '#41a6f6');
-  r(c, 2, 16, 10, 1, '#566c86');
+  // 18 x 22 gallon jug with MILK across the label, so nobody wonders what it is.
+  r(c, 7, 0, 4, 2, PAL.blue); // cap
+  r(c, 6, 2, 6, 2, PAL.white); // neck
+  r(c, 3, 4, 12, 2, PAL.white); // shoulder
+  r(c, 1, 6, 16, 15, PAL.white);
+  r(c, 12, 6, 3, 3, PAL.steel); // handle hole
+  r(c, 2, 7, 1, 3, PAL.sky); // shine
+  r(c, 1, 11, 16, 7, PAL.blue); // label
+  tiny(c, 2, 12, 'MILK', PAL.white);
+  r(c, 1, 20, 16, 1, PAL.steel);
 }
 
 function bread(c: Ctx): void {
-  // 18 x 14 bagged loaf
-  r(c, 1, 3, 16, 11, INK);
-  r(c, 2, 2, 14, 11, INK);
-  r(c, 2, 3, 14, 10, '#ffcd75');
-  r(c, 3, 2, 12, 2, '#ef7d57');
-  r(c, 2, 6, 14, 4, '#f4f4f4'); // bag label
-  r(c, 4, 7, 2, 2, '#ef7d57');
-  r(c, 7, 7, 2, 2, '#ffcd75');
-  r(c, 10, 7, 2, 2, '#3b5dc9');
-  r(c, 15, 0, 3, 4, '#ffcd75'); // twist tie
+  // 22 x 16 bagged loaf on its side, BREAD on the bag.
+  r(c, 1, 2, 20, 13, PAL.gold);
+  r(c, 0, 4, 22, 10, PAL.gold);
+  r(c, 2, 1, 18, 3, PAL.orange); // crust on top
+  r(c, 4, 0, 4, 1, PAL.orange);
+  r(c, 12, 0, 5, 1, PAL.orange);
+  r(c, 0, 6, 22, 7, PAL.white); // bag label
+  tiny(c, 2, 7, 'BREAD', PAL.crimson);
+  r(c, 1, 14, 20, 1, PAL.orange);
 }
 
 /* ---------- People, from behind and the side (shelf view) ---------- */
@@ -231,84 +251,161 @@ function warn(c: Ctx): void {
 
 /* ---------- Top-down aisle ---------- */
 
-function cartTop(c: Ctx, shirt: string, hair: string, faceDown: boolean): void {
-  // 16 x 26. faceDown: shopper behind the cart at the top (coming toward you).
-  const cy = faceDown ? 10 : 0;
-  r(c, 1, cy, 14, 16, '#566c86');
-  r(c, 2, cy + 1, 12, 14, '#566c86');
-  for (let x = 4; x < 14; x += 3) r(c, x, cy + 1, 1, 14, '#566c86');
-  for (let y = cy + 4; y < cy + 15; y += 3) r(c, 2, y, 12, 1, '#566c86');
-  const py = faceDown ? 0 : 16;
-  r(c, 2, py + 3, 12, 7, shirt); // shoulders
-  r(c, 4, py + 1, 8, 7, hair); // head from above
-  r(c, 3, faceDown ? py + 8 : py + 1, 10, 2, '#566c86'); // handle
+/** A shopping cart from above, with groceries piled in it. 18 x 15 at (x, y). */
+function basket(c: Ctx, x: number, y: number): void {
+  r(c, x, y, 18, 15, PAL.steel);
+  r(c, x + 1, y + 1, 16, 13, PAL.slate);
+  r(c, x + 2, y + 2, 5, 6, PAL.white); // a jug
+  r(c, x + 3, y + 2, 3, 1, PAL.blue);
+  r(c, x + 8, y + 2, 7, 4, PAL.gold); // a loaf
+  r(c, x + 9, y + 2, 5, 1, PAL.orange);
+  r(c, x + 9, y + 8, 6, 5, PAL.crimson); // a box of something
+  r(c, x + 2, y + 9, 5, 4, PAL.green);
+  for (let k = 5; k < 17; k += 4) r(c, x + k, y + 1, 1, 13, PAL.steel); // wires
+  r(c, x + 1, y + 7, 16, 1, PAL.steel);
+}
+
+function cartMe(c: Ctx): void {
+  // 20 x 34: you, from behind and above, pushing your cart up the aisle.
+  basket(c, 1, 0);
+  r(c, 0, 15, 20, 2, PAL.crimson); // handle
+  r(c, 2, 15, 3, 2, PAL.orange); // hands
+  r(c, 15, 15, 3, 2, PAL.orange);
+  r(c, 2, 17, 3, 5, PAL.crimson); // arms
+  r(c, 15, 17, 3, 5, PAL.crimson);
+  r(c, 2, 21, 16, 7, PAL.crimson); // flannel shoulders
+  r(c, 6, 21, 1, 7, PAL.plum);
+  r(c, 13, 21, 1, 7, PAL.plum);
+  r(c, 6, 18, 8, 8, PAL.green); // camo cap, on backwards
+  r(c, 7, 19, 2, 2, PAL.slate);
+  r(c, 11, 22, 2, 2, PAL.slate);
+  r(c, 7, 26, 6, 2, PAL.green); // the bill, pointing at you
+  r(c, 5, 28, 4, 5, PAL.navy); // jeans
+  r(c, 11, 28, 4, 5, PAL.navy);
+  r(c, 5, 33, 4, 1, PAL.slate);
+  r(c, 11, 33, 4, 1, PAL.slate);
+}
+
+function cartThem(c: Ctx, shirt: string, hair: string): void {
+  // 20 x 34: a shopper charging at you, face first, their cart out in front.
+  r(c, 5, 0, 10, 3, hair);
+  r(c, 5, 2, 10, 7, PAL.orange); // face
+  r(c, 4, 2, 1, 4, hair);
+  r(c, 15, 2, 1, 4, hair);
+  r(c, 6, 3, 3, 1, INK); // furious brows
+  r(c, 11, 3, 3, 1, INK);
+  r(c, 7, 4, 2, 2, INK);
+  r(c, 11, 4, 2, 2, INK);
+  r(c, 8, 7, 4, 2, INK); // yelling
+  r(c, 2, 9, 16, 7, shirt);
+  r(c, 2, 15, 3, 3, shirt);
+  r(c, 15, 15, 3, 3, shirt);
+  r(c, 2, 17, 3, 1, PAL.orange);
+  r(c, 15, 17, 3, 1, PAL.orange);
+  r(c, 0, 18, 20, 2, PAL.gold); // their handle
+  basket(c, 1, 19);
 }
 
 function grandma(c: Ctx): void {
-  // 18 x 28 mobility scooter, flag on a pole, basket of coupons.
-  r(c, 8, 0, 1, 8, '#566c86');
-  r(c, 9, 0, 6, 4, '#ef7d57');
-  r(c, 2, 6, 14, 6, '#566c86'); // basket
-  r(c, 3, 7, 3, 2, '#38b764');
-  r(c, 7, 8, 4, 2, '#ffcd75');
-  r(c, 1, 12, 16, 16, '#b13e53'); // scooter
-  r(c, 0, 14, 2, 5, INK);
-  r(c, 16, 14, 2, 5, INK);
-  r(c, 0, 22, 2, 5, INK);
-  r(c, 16, 22, 2, 5, INK);
-  r(c, 4, 15, 10, 8, '#566c86'); // cardigan
-  r(c, 5, 17, 8, 6, '#f4f4f4'); // white hair bun from above
-  r(c, 7, 18, 4, 4, '#f4f4f4');
+  // 26 x 36: Grandma on her mobility scooter, from behind. She is going your way. Slowly.
+  r(c, 2, 1, 2, 5, INK); // front wheels
+  r(c, 20, 1, 2, 5, INK);
+  r(c, 4, 0, 16, 6, PAL.steel); // front basket, full of coupons
+  r(c, 5, 1, 14, 4, PAL.slate);
+  r(c, 6, 1, 5, 3, PAL.green);
+  r(c, 12, 2, 6, 2, PAL.gold);
+  r(c, 11, 5, 2, 3, PAL.steel); // tiller
+  r(c, 3, 7, 18, 2, PAL.steel); // handlebar
+  r(c, 3, 7, 3, 2, PAL.orange); // hands
+  r(c, 18, 7, 3, 2, PAL.orange);
+  r(c, 3, 9, 3, 7, PAL.plum); // cardigan arms
+  r(c, 18, 9, 3, 7, PAL.plum);
+  r(c, 4, 11, 16, 9, PAL.plum); // cardigan
+  r(c, 7, 8, 10, 9, PAL.white); // a magnificent head of white hair
+  r(c, 6, 9, 1, 6, PAL.white);
+  r(c, 17, 9, 1, 6, PAL.white);
+  r(c, 10, 6, 4, 3, PAL.white); // the bun
+  r(c, 13, 6, 1, 1, PAL.gold); // hairpin
+  r(c, 9, 11, 6, 5, PAL.orange); // she has turned round to look at you
+  r(c, 9, 12, 2, 2, PAL.sky); // big glasses
+  r(c, 13, 12, 2, 2, PAL.sky);
+  r(c, 11, 12, 2, 1, INK);
+  r(c, 11, 15, 3, 1, INK); // a smirk
+  r(c, 2, 19, 20, 13, PAL.crimson); // scooter body
+  r(c, 5, 18, 14, 3, PAL.navy); // seat back
+  // Slow-moving-vehicle triangle on the back.
+  for (let k = 0; k < 6; k++) r(c, 12 - k, 22 + k, 2 * k + 1, 1, PAL.orange);
+  r(c, 1, 31, 22, 2, PAL.steel); // bumper
+  r(c, 0, 25, 3, 8, INK); // rear wheels
+  r(c, 21, 25, 3, 8, INK);
+  r(c, 23, 6, 1, 20, PAL.steel); // flag pole
+  r(c, 24, 6, 2, 4, PAL.orange);
 }
 
 function puddle(c: Ctx): void {
-  // 24 x 14 spilled milk, in whole pixels: a white blob, a shine, a little steel shadow.
+  // 28 x 20 spilled milk, the jug that did it, and a wet floor sign nobody reads.
   const rows: [number, number][] = [[7, 10], [4, 16], [2, 20], [1, 22], [1, 22], [1, 22], [2, 20], [3, 18], [5, 14], [8, 8]];
-  rows.forEach(([x, w], y) => r(c, x, y + 2, w, 1, PAL.white));
-  r(c, 3, 9, 18, 1, PAL.steel);
-  r(c, 6, 10, 12, 1, PAL.steel);
-  r(c, 6, 5, 5, 1, PAL.sky); // shine
-  r(c, 15, 2, 7, 4, PAL.blue); // the jug that caused it
-  r(c, 17, 1, 3, 1, PAL.blue);
+  rows.forEach(([x, w], y) => r(c, x, y + 8, w, 1, PAL.white));
+  r(c, 3, 15, 18, 1, PAL.steel);
+  r(c, 6, 16, 12, 1, PAL.steel);
+  r(c, 5, 11, 5, 1, PAL.sky);
+  r(c, 12, 9, 8, 5, PAL.white); // the jug, on its side
+  r(c, 12, 10, 8, 2, PAL.blue);
+  r(c, 20, 10, 2, 3, PAL.blue);
+  r(c, 21, 0, 7, 12, PAL.gold); // WET FLOOR
+  r(c, 24, 2, 1, 5, INK);
+  r(c, 24, 8, 1, 2, INK);
+  r(c, 21, 12, 1, 2, PAL.gold);
+  r(c, 27, 12, 1, 2, PAL.gold);
 }
 
 function coupon(c: Ctx): void {
-  r(c, 0, 0, 16, 10, INK);
-  r(c, 1, 1, 14, 8, '#38b764');
-  for (let x = 1; x < 15; x += 2) r(c, x, 1, 1, 1, INK);
-  r(c, 3, 3, 10, 1, '#38b764');
-  r(c, 3, 5, 6, 1, '#38b764');
+  // 18 x 11, 50% OFF, cut out along the dotted line.
+  r(c, 0, 0, 18, 11, PAL.gold);
+  for (let x = 1; x < 18; x += 2) {
+    r(c, x, 0, 1, 1, INK);
+    r(c, x, 10, 1, 1, INK);
+  }
+  tiny(c, 3, 3, '50%', PAL.crimson);
 }
 
 function snackCakes(c: Ctx): void {
-  r(c, 0, 0, 16, 12, INK);
-  r(c, 1, 1, 14, 10, '#41a6f6');
-  r(c, 3, 3, 4, 4, '#f4f4f4'); // the face on the box. Not anyone in particular.
-  r(c, 4, 4, 1, 1, INK);
-  r(c, 9, 3, 5, 2, '#f4f4f4');
-  r(c, 9, 6, 5, 2, '#ffcd75');
+  // 18 x 13 box of SNAX. Not anyone's brand in particular.
+  r(c, 0, 0, 18, 13, PAL.blue);
+  r(c, 0, 0, 18, 3, PAL.gold);
+  tiny(c, 2, 5, 'SNAX', PAL.white);
+  r(c, 0, 11, 18, 2, PAL.gold);
 }
 
 function floorTile(c: Ctx): void {
-  // Store tile, shown at 2x: white squares and steel-dithered squares, NES style.
+  // Supermarket floor, shown at 2x: big white tiles, grey grout, the odd blue accent tile.
   r(c, 0, 0, 32, 32, PAL.white);
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if ((x < 16) === (y < 16) && (x + y) % 2 === 0) r(c, x, y, 1, 1, PAL.steel);
-  r(c, 3, 21, 2, 1, PAL.steel); // scuffs
-  r(c, 22, 6, 3, 1, PAL.steel);
+  for (let y = 16; y < 31; y++) for (let x = 16; x < 31; x++) if (BAYER4[((y & 3) << 2) | (x & 3)] < 0.25) r(c, x, y, 1, 1, PAL.sky);
+  r(c, 15, 0, 1, 32, PAL.steel);
+  r(c, 31, 0, 1, 32, PAL.steel);
+  r(c, 0, 15, 32, 1, PAL.steel);
+  r(c, 0, 31, 32, 1, PAL.steel);
+  r(c, 4, 22, 3, 1, PAL.steel); // scuffs
+  r(c, 22, 5, 2, 1, PAL.steel);
 }
 
-function shelfTop(c: Ctx): void {
-  // 34 x 64 strip of shelving seen from above, packed with stuff.
-  r(c, 0, 0, 34, 64, '#333c57');
-  r(c, 2, 0, 30, 64, '#566c86');
-  const cols = ['#ef7d57', '#ffcd75', '#3b5dc9', '#38b764', '#ffcd75', '#f4f4f4', '#ffcd75'];
-  let i = 0;
-  for (let y = 2; y < 62; y += 6) {
-    for (let x = 4; x < 30; x += 7) {
-      r(c, x, y, 5, 4, cols[(i * 5 + y) % cols.length]);
-      i++;
-    }
-  }
+function shelfSide(c: Ctx, flip: boolean): void {
+  // 22 x 64 shelving unit seen from above, the aisle on its right (or left, flipped): four
+  // runs of stock, an upright between each, and a white shelf edge with price tags.
+  const R = (x: number, y: number, w: number, h: number, col: string): void => r(c, flip ? 22 - x - w : x, y, w, h, col);
+  R(0, 0, 22, 64, PAL.slate);
+  // Milk jugs: white with blue caps.
+  for (let y = 1; y < 15; y += 5) for (let x = 2; x < 17; x += 5) (R(x, y, 4, 4, PAL.white), R(x + 1, y, 2, 1, PAL.blue));
+  // Cans: red and gold lids.
+  for (let y = 17; y < 31; y += 4) for (let x = 2; x < 17; x += 4) R(x, y, 3, 3, (x + y) % 8 < 4 ? PAL.crimson : PAL.gold);
+  // Cereal boxes, edge on.
+  for (let y = 33; y < 47; y += 3) (R(2, y, 15, 2, y % 2 ? PAL.blue : PAL.orange), R(2, y, 2, 2, PAL.white));
+  // Bottles: green caps.
+  for (let y = 49; y < 63; y += 5) for (let x = 2; x < 17; x += 5) (R(x, y, 4, 4, PAL.green), R(x + 1, y + 1, 2, 2, PAL.white));
+  for (const y of [15, 31, 47, 63]) R(0, y, 18, 1, PAL.steel); // uprights
+  R(18, 0, 3, 64, PAL.white); // shelf edge
+  R(21, 0, 1, 64, PAL.steel);
+  for (const y of [6, 22, 38, 54]) R(18, y, 3, 3, PAL.gold); // price tags
 }
 
 /* ---------- Intro set ---------- */
@@ -337,25 +434,61 @@ function weatherman(c: Ctx): void {
 }
 
 function tvFrame(c: Ctx, w: number, h: number): void {
-  r(c, 0, 0, w, h, '#1a1c2c');
-  r(c, 4, 4, w - 8, h - 8, '#333c57');
-  r(c, 8, 8, w - 16, h - 24, INK);
-  r(c, w - 22, h - 13, 6, 6, '#566c86');
-  r(c, w - 34, h - 13, 6, 6, '#566c86');
+  // Bezel only: the screen area stays clear so the broadcast shows through.
+  r(c, 0, 0, w, h, PAL.ink);
+  r(c, 4, 4, w - 8, h - 8, PAL.slate);
+  c.clearRect(8, 8, w - 16, h - 24);
+  r(c, w - 22, h - 13, 6, 6, PAL.steel); // knobs
+  r(c, w - 34, h - 13, 6, 6, PAL.steel);
+  r(c, 12, h - 12, 40, 4, PAL.steel); // speaker grille
+}
+
+function arMap(c: Ctx): void {
+  // 44 x 40, the state, roughly. The river side is jagged; the south-west corner steps in.
+  const jag = [0, 1, 2, 1, 0, -1, 0, 2, 3, 2, 1, 0, 1, 2, 1, 0, -1, -2, -1, 0];
+  for (let y = 0; y < 40; y++) {
+    const left = y > 30 ? 6 : 0;
+    const right = 38 + jag[Math.floor(y / 2)];
+    r(c, left, y, right - left, 1, PAL.green);
+  }
+  // The radar return: a white core with a dithered blue edge, right over everybody.
+  for (let y = 4; y < 36; y++) {
+    for (let x = 4; x < 38; x++) {
+      const d = Math.hypot((x - 20) / 15, (y - 19) / 13);
+      const t = BAYER4[((y & 3) << 2) | (x & 3)];
+      if (d < 0.55) r(c, x, y, 1, 1, PAL.white);
+      else if (d < 1 && t > (d - 0.55) / 0.45) r(c, x, y, 1, 1, d < 0.75 ? PAL.sky : PAL.blue);
+    }
+  }
+  r(c, 13, 18, 2, 2, PAL.crimson); // you are here
 }
 
 function car(c: Ctx, body: string): void {
-  // 40 x 18, side view, facing right.
-  r(c, 10, 0, 18, 7, body);
-  r(c, 12, 1, 6, 5, '#41a6f6');
-  r(c, 20, 1, 6, 5, '#41a6f6');
-  r(c, 0, 6, 40, 7, body);
-  r(c, 37, 7, 3, 2, '#ffcd75'); // headlight
-  r(c, 0, 7, 2, 2, '#ef7d57');
-  r(c, 4, 12, 9, 6, INK);
-  r(c, 27, 12, 9, 6, INK);
-  r(c, 6, 14, 5, 2, '#566c86');
-  r(c, 29, 14, 5, 2, '#566c86');
+  // 24 x 12 side view, facing right, shown at 2x.
+  r(c, 7, 0, 10, 5, body);
+  r(c, 8, 1, 4, 3, PAL.sky);
+  r(c, 13, 1, 3, 3, PAL.sky);
+  r(c, 1, 4, 22, 5, body);
+  r(c, 0, 5, 24, 4, body);
+  r(c, 12, 5, 1, 3, PAL.slate);
+  r(c, 22, 5, 2, 2, PAL.gold); // headlight
+  r(c, 0, 5, 1, 2, PAL.crimson);
+  r(c, 3, 8, 5, 4, INK);
+  r(c, 16, 8, 5, 4, INK);
+  r(c, 5, 9, 1, 2, PAL.steel);
+  r(c, 18, 9, 1, 2, PAL.steel);
+}
+
+function lotCart(c: Ctx): void {
+  // 14 x 10 shopping cart, side view, abandoned at a jaunty angle.
+  r(c, 3, 0, 11, 6, PAL.steel);
+  r(c, 4, 1, 9, 4, PAL.slate);
+  for (const x of [6, 9, 12]) r(c, x, 1, 1, 4, PAL.steel);
+  r(c, 0, 0, 3, 1, PAL.crimson);
+  r(c, 2, 1, 1, 3, PAL.steel);
+  r(c, 4, 6, 9, 1, PAL.steel);
+  r(c, 4, 8, 2, 2, INK);
+  r(c, 11, 8, 2, 2, INK);
 }
 
 function runner(c: Ctx, frame: number, shirt: string): void {
@@ -375,17 +508,38 @@ function runner(c: Ctx, frame: number, shirt: string): void {
 }
 
 function store(c: Ctx): void {
-  // 120 x 90 storefront.
-  r(c, 0, 10, 120, 80, '#5d275d');
-  r(c, 0, 10, 120, 4, '#333c57');
-  r(c, 0, 0, 120, 22, '#1a1c2c'); // sign board
-  r(c, 4, 64, 34, 26, '#41a6f6'); // windows
-  r(c, 82, 64, 34, 26, '#41a6f6');
-  r(c, 44, 56, 32, 34, '#1a1c2c'); // door frame
-  r(c, 46, 58, 13, 32, '#f4f4f4');
-  r(c, 61, 58, 13, 32, '#f4f4f4');
-  r(c, 8, 70, 26, 6, '#ffcd75'); // OPEN-ish posters
-  r(c, 86, 70, 26, 6, '#ef7d57');
+  // 66 x 56 brick storefront, shown at 2x. The name goes on the sign board in real text.
+  r(c, 0, 0, 66, 12, PAL.navy); // sign board
+  r(c, 0, 0, 66, 1, PAL.gold);
+  r(c, 0, 11, 66, 1, PAL.gold);
+  r(c, 0, 0, 1, 12, PAL.gold);
+  r(c, 65, 0, 1, 12, PAL.gold);
+  r(c, 0, 12, 66, 2, PAL.steel);
+  r(c, 0, 14, 66, 42, PAL.crimson); // brick
+  for (let k = 0; k * 3 + 14 < 56; k++) {
+    const y = 14 + k * 3;
+    r(c, 0, y + 2, 66, 1, PAL.plum);
+    for (let x = k % 2 ? 0 : 3; x < 66; x += 6) r(c, x, y, 1, 2, PAL.plum);
+  }
+  for (const wx of [2, 42]) {
+    r(c, wx, 26, 22, 22, INK); // lit windows, full of silhouettes
+    r(c, wx + 1, 27, 20, 20, PAL.gold);
+    for (const [px, h] of [[3, 9], [8, 11], [13, 8], [17, 10]]) {
+      r(c, wx + px, 47 - h, 3, h, INK);
+      r(c, wx + px, 45 - h, 3, 2, INK);
+    }
+  }
+  r(c, 3, 27, 20, 7, PAL.white); // PANIC SALE
+  tiny(c, 3, 28, 'PANIC', PAL.crimson);
+  r(c, 43, 27, 20, 12, PAL.white); // NO MILK
+  tiny(c, 49, 28, 'NO', PAL.crimson);
+  tiny(c, 46, 33, 'MILK', PAL.crimson);
+  r(c, 24, 19, 18, 7, INK); // OPEN
+  tiny(c, 25, 20, 'OPEN', PAL.green);
+  r(c, 24, 28, 18, 28, INK); // doors, jammed with people
+  r(c, 25, 30, 7, 26, PAL.sky);
+  r(c, 34, 30, 7, 26, PAL.sky);
+  for (const px of [26, 29, 35, 38]) (r(c, px, 42, 3, 14, INK), r(c, px, 39, 3, 3, INK));
 }
 
 function flame(c: Ctx, f: number): void {
@@ -411,8 +565,8 @@ function bigFlake(c: Ctx): void {
 }
 
 export function bakeAll(scene: Phaser.Scene): void {
-  bake(scene, 'milk', 14, 18, milk);
-  bake(scene, 'bread', 18, 14, bread);
+  bake(scene, 'milk', 18, 22, milk);
+  bake(scene, 'bread', 22, 16, bread);
   bake(scene, 'player-back', 24, 30, playerBack);
   bake(scene, 'church-lady', 28, 40, churchLady);
   bake(scene, 'cart-rammer', 28, 40, cartRammer);
@@ -421,29 +575,33 @@ export function bakeAll(scene: Phaser.Scene): void {
   bake(scene, 'shelf', 262, 164, (c) => shelf(c, 262, 164));
   bake(scene, 'cart-front', 34, 26, cartFront);
   bake(scene, 'warn', 16, 16, warn);
-  bake(scene, 'cart-me', 16, 26, (c) => cartTop(c, '#b13e53', '#38b764', false));
-  bake(scene, 'cart-them', 16, 26, (c) => cartTop(c, '#3b5dc9', '#1a1c2c', true));
-  bake(scene, 'cart-them2', 16, 26, (c) => cartTop(c, '#333c57', '#ef7d57', true));
-  bake(scene, 'grandma', 18, 28, grandma);
-  bake(scene, 'puddle', 24, 14, puddle);
-  bake(scene, 'coupon', 16, 10, coupon);
-  bake(scene, 'snack', 16, 12, snackCakes);
+  bake(scene, 'cart-me', 20, 34, cartMe);
+  bake(scene, 'cart-them', 20, 34, (c) => cartThem(c, PAL.blue, PAL.ink));
+  bake(scene, 'cart-them2', 20, 34, (c) => cartThem(c, PAL.green, PAL.gold));
+  bake(scene, 'grandma', 26, 36, grandma);
+  bake(scene, 'puddle', 28, 20, puddle);
+  bake(scene, 'coupon', 18, 11, coupon);
+  bake(scene, 'snack', 18, 13, snackCakes);
   bake(scene, 'floor', 32, 32, floorTile);
-  bake(scene, 'shelf-top', 34, 64, shelfTop);
+  bake(scene, 'shelf-side', 22, 64, (c) => shelfSide(c, false));
+  bake(scene, 'shelf-side-r', 22, 64, (c) => shelfSide(c, true));
+  bake(scene, 'armap', 44, 40, arMap);
+  bake(scene, 'lot-cart', 14, 10, lotCart);
   bake(scene, 'weatherman', 40, 44, weatherman);
   bake(scene, 'tv', 240, 200, (c) => tvFrame(c, 240, 200));
-  bake(scene, 'car-me', 40, 18, (c) => car(c, '#3b5dc9'));
-  bake(scene, 'car-a', 40, 18, (c) => car(c, '#ef7d57'));
-  bake(scene, 'car-b', 40, 18, (c) => car(c, '#38b764'));
-  bake(scene, 'car-c', 40, 18, (c) => car(c, '#ffcd75'));
-  bake(scene, 'car-d', 40, 18, (c) => car(c, '#566c86'));
+  bake(scene, 'car-me', 24, 12, (c) => car(c, PAL.blue));
+  bake(scene, 'car-a', 24, 12, (c) => car(c, PAL.orange));
+  bake(scene, 'car-b', 24, 12, (c) => car(c, PAL.green));
+  bake(scene, 'car-c', 24, 12, (c) => car(c, PAL.gold));
+  bake(scene, 'car-d', 24, 12, (c) => car(c, PAL.steel));
+  bake(scene, 'car-e', 24, 12, (c) => car(c, PAL.white));
   bake(scene, 'run0', 10, 16, (c) => runner(c, 0, '#ef7d57'));
   bake(scene, 'run1', 10, 16, (c) => runner(c, 1, '#ef7d57'));
   bake(scene, 'runB0', 10, 16, (c) => runner(c, 0, '#ffcd75'));
   bake(scene, 'runB1', 10, 16, (c) => runner(c, 1, '#ffcd75'));
   bake(scene, 'me0', 10, 16, (c) => runner(c, 0, '#b13e53'));
   bake(scene, 'me1', 10, 16, (c) => runner(c, 1, '#b13e53'));
-  bake(scene, 'store', 120, 90, store);
+  bake(scene, 'store', 66, 56, store);
   bake(scene, 'flame0', 8, 12, (c) => flame(c, 0));
   bake(scene, 'flame1', 8, 12, (c) => flame(c, 1));
   bake(scene, 'flake', 3, 3, flake);

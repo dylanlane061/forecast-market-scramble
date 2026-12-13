@@ -19,7 +19,8 @@ export class VerdictScene extends Phaser.Scene {
 
   create(d: { fail?: boolean }): void {
     this.cameras.main.fadeIn(300);
-    this.cameras.main.setBackgroundColor('#141a3a');
+    this.cameras.main.setBackgroundColor('#1a1c2c');
+    this.add.image(0, 0, 'nightsky-tall').setOrigin(0).setScale(2);
     for (let i = 0; i < 60; i++) {
       const f = this.add.image(Math.random() * W, Math.random() * H, 'flake').setAlpha(0.3 + Math.random() * 0.5);
       this.tweens.add({ targets: f, y: H + 10, duration: 3000 + Math.random() * 4000, repeat: -1, delay: -Math.random() * 5000, onRepeat: () => (f.y = -10) });
@@ -45,12 +46,12 @@ export class VerdictScene extends Phaser.Scene {
     txt(this, W / 2, 26, 'ARE YOU PREPARED\nFOR THE SNOW?', 16, C.blue, { align: 'center' });
     // The receipt.
     const g = this.add.graphics();
-    g.fillStyle(0xfff8e8, 1).fillRect(30, 84, W - 60, 238);
-    g.fillStyle(0xd8d4c4, 1);
+    g.fillStyle(0xf4f4f4, 1).fillRect(30, 84, W - 60, 238);
+    g.fillStyle(0xf4f4f4, 1);
     for (let x = 30; x < W - 30; x += 8) g.fillTriangle(x, 322, x + 4, 328, x + 8, 322);
-    const ink = '#1a1626';
+    const ink = '#1a1c2c';
     txt(this, W / 2, 94, "BIG JIM'S SUPERMART", 8, ink, { align: 'center', stroke: false });
-    txt(this, W / 2, 106, 'THANK YOU FOR PANICKING', 8, '#7a7a8a', { align: 'center', stroke: false });
+    txt(this, W / 2, 106, 'THANK YOU FOR PANICKING', 8, '#566c86', { align: 'center', stroke: false });
     const rows: [string, string][] = [
       [`MILK x${run.milk}`, 'GAL'],
       [`BREAD x${run.bread}`, 'LOAVES'],
@@ -72,12 +73,12 @@ export class VerdictScene extends Phaser.Scene {
     });
     this.time.delayedCall(150 * rows.length + 100, () => {
       txt(this, 42, 280, 'TOTAL', 8, ink, { stroke: false });
-      txt(this, W - 42, 280, `${total}`, 8, '#c8342c', { align: 'right', stroke: false });
-      txt(this, W / 2, 300, 'NO REFUNDS. NO REGRETS.', 8, '#7a7a8a', { align: 'center', stroke: false });
+      txt(this, W - 42, 280, `${total}`, 8, '#b13e53', { align: 'right', stroke: false });
+      txt(this, W / 2, 300, 'NO REFUNDS. NO REGRETS.', 8, '#566c86', { align: 'center', stroke: false });
     });
     this.time.delayedCall(150 * rows.length + 600, () => {
       sfx.stamp();
-      const stamp = txt(this, W / 2, 206, grade.name, 16, '#c8342c', { align: 'center' }).setAngle(-12).setScale(3).setAlpha(0);
+      const stamp = txt(this, W / 2, 206, grade.name, 16, '#b13e53', { align: 'center' }).setAngle(-12).setScale(3).setAlpha(0);
       this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 200, ease: 'Back.Out' });
       this.cameras.main.shake(150, 0.01);
       txt(this, W / 2, 338, grade.note, 8, C.gold, { align: 'center', wrap: 240 });

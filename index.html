@@ -3,13 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0d1a" />
+    <meta name="theme-color" content="#1a1c2c" />
     <title>Forecast Market Scramble</title>
     <meta name="claude:search" content="A frantic, absurd pixel-art phone game about the grocery store panic before a quarter inch of snow in Arkansas. Dodge carts and grandmas in the aisles, then fight church ladies for 10 gallons of milk. Tap, swipe and mash, on a phone or with a keyboard." />
     <style>
-      html, body { margin: 0; height: 100%; background: #0b0d1a; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+      html, body { margin: 0; height: 100%; background: #1a1c2c; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
       #game { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); width: 100vw; height: 100vh; height: 100dvh; display: flex; align-items: center; justify-content: center; }
       canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+      /* CRT overlay from the nes-variant: scanlines plus a soft vignette. Decorative; taps go through it. */
+      #crt { position: fixed; pointer-events: none; z-index: 5; background: repeating-linear-gradient(to bottom, rgba(26,28,44,0) 0, rgba(26,28,44,0) calc(var(--u, 3px) * .55), rgba(26,28,44,.2) calc(var(--u, 3px) * .55), rgba(26,28,44,.2) var(--u, 3px)); }
+      #crt::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 75% 70% at 50% 48%, rgba(26,28,44,0) 55%, rgba(26,28,44,.38) 85%, rgba(26,28,44,.7) 100%); }
     </style>
   </head>
   <body>

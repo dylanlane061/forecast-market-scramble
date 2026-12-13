@@ -20,7 +20,7 @@ export function txt(
     align: opts.align ?? 'left',
     lineSpacing: Math.round(size * 0.5),
     wordWrap: opts.wrap ? { width: opts.wrap } : undefined,
-    stroke: opts.stroke === false ? undefined : '#0b0d1a',
+    stroke: opts.stroke === false ? undefined : '#1a1c2c',
     strokeThickness: opts.stroke === false ? 0 : size >= 16 ? 4 : 3,
   });
   if (opts.align === 'center') t.setOrigin(0.5, 0);
@@ -37,7 +37,7 @@ export function pop(scene: Phaser.Scene, x: number, y: number, s: string, color:
 }
 
 /** A speech bubble that sits near a speaker for a moment. */
-export function say(scene: Phaser.Scene, x: number, y: number, s: string, ms = 1600, color: string = '#1a1a2e'): void {
+export function say(scene: Phaser.Scene, x: number, y: number, s: string, ms = 1600, color: string = '#1a1c2c'): void {
   const maxW = 150;
   const t = scene.add
     .text(0, 0, s, { fontFamily: FONT, fontSize: '8px', color, wordWrap: { width: maxW }, lineSpacing: 4, align: 'center' })
@@ -47,8 +47,8 @@ export function say(scene: Phaser.Scene, x: number, y: number, s: string, ms = 1
   const bx = Phaser.Math.Clamp(x, w / 2 + 2, 270 - w / 2 - 2);
   const by = Math.max(h / 2 + 40, y);
   const g = scene.add.graphics();
-  g.fillStyle(0x0b0d1a, 1).fillRoundedRect(bx - w / 2 - 1, by - h / 2 - 1, w + 2, h + 2, 4);
-  g.fillStyle(0xfff8e8, 1).fillRoundedRect(bx - w / 2, by - h / 2, w, h, 3);
+  g.fillStyle(0x1a1c2c, 1).fillRoundedRect(bx - w / 2 - 1, by - h / 2 - 1, w + 2, h + 2, 4);
+  g.fillStyle(0xf4f4f4, 1).fillRoundedRect(bx - w / 2, by - h / 2, w, h, 3);
   t.setPosition(bx, by);
   const box = scene.add.container(0, 0, [g, t]).setDepth(950);
   box.setAlpha(0);

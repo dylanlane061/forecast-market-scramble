@@ -10,7 +10,8 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor('#141a3a');
+    this.cameras.main.setBackgroundColor('#1a1c2c');
+    this.add.image(0, 0, 'nightsky-tall').setOrigin(0).setScale(2);
     // Gentle snow, the most frightening thing in Arkansas.
     for (let i = 0; i < 50; i++) {
       const f = this.add.image(Math.random() * W, Math.random() * H, 'flake').setAlpha(0.4 + Math.random() * 0.6);

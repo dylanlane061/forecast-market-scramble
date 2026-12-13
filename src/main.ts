@@ -21,7 +21,7 @@ async function start(): Promise<void> {
     parent: 'game',
     width: W,
     height: H,
-    backgroundColor: '#0b0d1a',
+    backgroundColor: '#1a1c2c',
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
@@ -29,8 +29,24 @@ async function start(): Promise<void> {
     audio: { noAudio: true },
     scene: [BootScene, TitleScene, IntroScene, DashScene, ShelfScene, VerdictScene],
   });
+  // CRT overlay from the nes-variant: one scanline per art pixel row (sprites are drawn at 2x), plus a vignette.
+  const crt = document.createElement('div');
+  crt.id = 'crt';
+  crt.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(crt);
+  const placeCrt = (): void => {
+    const r = game.canvas?.getBoundingClientRect();
+    if (!r) return;
+    Object.assign(crt.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    crt.style.setProperty('--u', `${r.height / (H / 2)}px`);
+  };
+  game.scale.on('resize', placeCrt);
+  game.events.once('ready', placeCrt);
   const refit = (): void => {
-    for (const ms of [0, 150, 400]) setTimeout(() => game.scale.refresh(), ms);
+    for (const ms of [0, 150, 400]) setTimeout(() => {
+      game.scale.refresh();
+      placeCrt();
+    }, ms);
   };
   window.addEventListener('resize', refit);
   window.addEventListener('orientationchange', refit);

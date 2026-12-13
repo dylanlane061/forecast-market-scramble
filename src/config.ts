@@ -5,14 +5,14 @@ export const H = 480;
 export const FONT = '"Press Start 2P", monospace';
 
 export const C = {
-  bg: '#0b0d1a',
-  text: '#fff8e8',
-  dim: '#a9a6c2',
-  gold: '#ffd35a',
-  red: '#ff5a4a',
-  blue: '#8fd3ff',
-  green: '#8ff0a0',
-  pink: '#ff9bd2',
+  bg: '#1a1c2c',
+  text: '#f4f4f4',
+  dim: '#41a6f6',
+  gold: '#ffcd75',
+  red: '#ef7d57',
+  blue: '#41a6f6',
+  green: '#38b764',
+  pink: '#ffcd75',
 } as const;
 
 /** True when the main pointer is a finger, so hints say "tap" and "swipe" instead of keys. */

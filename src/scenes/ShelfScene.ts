@@ -189,22 +189,21 @@ export class ShelfScene extends Phaser.Scene {
 
   private drawSet(): void {
     const g = this.add.graphics();
-    g.fillStyle(0x1f2340, 1).fillRect(0, 0, W, H);
-    g.fillStyle(0x2a2f4a, 1).fillRect(4, 62, W - 8, 250);
-    g.fillStyle(0x3a405f, 1).fillRect(10, 68, W - 20, 238);
-    g.fillStyle(0x2a2f4a, 1);
-    for (let y = 72; y < 300; y += 8) for (let x = 14; x < W - 14; x += 8) g.fillRect(x, y, 1, 1);
+    g.fillStyle(0x1a1c2c, 1).fillRect(0, 0, W, H);
+    g.fillStyle(0x566c86, 1).fillRect(4, 62, W - 8, 250); // steel frame
+    g.fillStyle(0x333c57, 1).fillRect(10, 68, W - 20, 238); // slate back
+    g.fillStyle(0x29366f, 1); // pegboard holes, on the 2x pixel grid
+    for (let y = 72; y < 300; y += 8) for (let x = 14; x < W - 14; x += 8) g.fillRect(x, y, 2, 2);
     for (const y of ROWS) {
-      g.fillStyle(0xc9c9dd, 1).fillRect(6, y + 20, W - 12, 5);
-      g.fillStyle(0x7a7f9a, 1).fillRect(6, y + 25, W - 12, 3);
-      for (const x of COLS) g.fillStyle(0xffd35a, 1).fillRect(x - 8, y + 27, 16, 5);
+      g.fillStyle(0xf4f4f4, 1).fillRect(6, y + 20, W - 12, 4); // shelf lip
+      g.fillStyle(0x566c86, 1).fillRect(6, y + 24, W - 12, 4);
+      g.fillStyle(0x1a1c2c, 1).fillRect(6, y + 28, W - 12, 2);
+      for (const x of COLS) g.fillStyle(0xffcd75, 1).fillRect(x - 8, y + 27, 16, 5);
     }
     // Floor
-    g.fillStyle(0xd8d4c4, 1).fillRect(0, 312, W, H - 312);
-    g.fillStyle(0xc4bfae, 1);
-    for (let x = 0; x < W; x += 32) for (let y = 312; y < H; y += 32) if (((x + y) / 32) % 2 < 1) g.fillRect(x, y, 16, 16);
+    this.add.tileSprite(0, 312, W, H - 312, 'floor').setOrigin(0).setTileScale(2);
     // Aisle sign
-    g.fillStyle(0x2e6be0, 1).fillRect(40, 38, W - 80, 22);
+    g.fillStyle(0x3b5dc9, 1).fillRect(40, 38, W - 80, 22);
     txt(this, W / 2, 41, this.st.sign, 8, C.text, { align: 'center', stroke: false });
     txt(this, W / 2, 51, this.st.sub, 8, C.gold, { align: 'center', stroke: false });
   }
@@ -415,9 +414,9 @@ export class ShelfScene extends Phaser.Scene {
     h.state = 'tug';
     h.tween?.pause();
     const ui = this.add.container(0, 0).setDepth(850);
-    const panel = this.add.rectangle(W / 2, 236, 230, 62, 0x0b0d1a, 0.9).setStrokeStyle(2, 0xffd35a);
-    const back = this.add.rectangle(W / 2 - 100, 250, 200, 12, 0x5a1f1b).setOrigin(0, 0.5);
-    const bar = this.add.rectangle(W / 2 - 100, 250, 100, 12, 0x8ff0a0).setOrigin(0, 0.5);
+    const panel = this.add.rectangle(W / 2, 236, 230, 62, 0x1a1c2c, 0.9).setStrokeStyle(2, 0xffcd75);
+    const back = this.add.rectangle(W / 2 - 100, 250, 200, 12, 0x1a1c2c).setOrigin(0, 0.5);
+    const bar = this.add.rectangle(W / 2 - 100, 250, 100, 12, 0x38b764).setOrigin(0, 0.5);
     const t = txt(this, W / 2, 212, TOUCH ? 'TUG OF WAR! MASH!!' : 'TUG OF WAR! MASH SPACE!', 8, C.gold, { align: 'center' });
     this.tweens.add({ targets: t, scale: 1.15, yoyo: true, repeat: -1, duration: 120 });
     const face = this.add.image(h.side < 0 ? 26 : W - 26, 236, this.st.rival).setScale(1.2).setFlipX(h.side > 0);
@@ -524,7 +523,7 @@ export class ShelfScene extends Phaser.Scene {
           duration: 450,
           ease: 'Quad.In',
           onComplete: () => {
-            const splat = this.add.ellipse(spr.x, 466, 34, 10, this.item === 'milk' ? 0xf4f4ff : 0xe8b06a).setDepth(5);
+            const splat = this.add.ellipse(spr.x, 466, 34, 10, this.item === 'milk' ? 0xf4f4f4 : 0xffcd75).setDepth(5);
             spr.destroy();
             this.tweens.add({ targets: splat, alpha: 0, delay: 1500, duration: 500, onComplete: () => splat.destroy() });
           },

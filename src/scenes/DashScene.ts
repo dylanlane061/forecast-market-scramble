@@ -23,9 +23,19 @@ const SPEED = 150;
 
 /** Leg 0 runs to the milk, leg 1 to the bread. */
 const LEGS = [
-  { seconds: 20, gap: [0.8, 1.15], sign: 'AISLE 5\nDAIRY & DESPAIR', goal: 'GET TO THE MILK!', next: 'milk' },
-  { seconds: 22, gap: [0.62, 0.95], sign: "AISLE 9\nBREAD & WHAT'S LEFT", goal: 'NOW THE BREAD! GO GO GO!', next: 'bread' },
+  { seconds: 20, gap: [0.8, 1.15], cart: 80, twoBlocked: 0.3, sign: 'AISLE 5\nDAIRY & DESPAIR', goal: 'GET TO THE MILK!', next: 'milk' },
+  { seconds: 22, gap: [0.62, 0.95], cart: 110, twoBlocked: 0.5, sign: "AISLE 9\nBREAD & WHAT'S LEFT", goal: 'NOW THE BREAD! GO GO GO!', next: 'bread' },
 ] as const;
+
+/**
+ * There is always a way through. Every cart in a leg moves at the same speed, so carts never
+ * overtake each other and each row keeps its own open lane. Slow things (Grandma, puddles)
+ * reserve their lane until they leave the screen: later rows never put a cart there and never
+ * make it their open lane. Only one slow thing is on screen at a time, so every row has two
+ * lanes to work with, one of which stays open.
+ */
+const GRANDMA_EXTRA = -30;
+const GRANDMA_EVERY = [5.5, 8] as const;
 
 /** Top-down aisle run: three lanes, oncoming carts, a grandmother who fears nothing. */
 export class DashScene extends Phaser.Scene {
@@ -39,6 +49,8 @@ export class DashScene extends Phaser.Scene {
   private hud!: Hud;
   private travelled = 0;
   private spawnIn = 1;
+  private openLane = 1;
+  private grandmaIn = 4;
   private stunned = 0;
   private ramCool = 0;
   private finished = false;
@@ -57,6 +69,8 @@ export class DashScene extends Phaser.Scene {
     this.obs = [];
     this.travelled = 0;
     this.spawnIn = 1.2;
+    this.openLane = 1;
+    this.grandmaIn = this.leg === 0 ? 4 : 3;
     this.stunned = 0;
     this.ramCool = 0;
     this.finished = false;
@@ -65,17 +79,17 @@ export class DashScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.fadeIn(200);
-    this.floor = this.add.tileSprite(44, 0, 182, H, 'floor').setOrigin(0);
+    this.floor = this.add.tileSprite(44, 0, 182, H, 'floor').setOrigin(0).setTileScale(2);
     this.shelvesL = this.add.tileSprite(0, 0, 34, H / 1.3, 'shelf-top').setOrigin(0).setScale(1.3);
     this.shelvesR = this.add.tileSprite(W - 44.2, 0, 34, H / 1.3, 'shelf-top').setOrigin(0).setScale(1.3);
     const lines = this.add.graphics();
-    lines.fillStyle(0xffffff, 0.15);
+    lines.fillStyle(0xf4f4f4, 0.15);
     lines.fillRect(106, 0, 2, H).fillRect(163, 0, 2, H);
     this.me = this.add.image(LANES[1], PLAYER_Y, 'cart-me').setScale(2).setDepth(50);
     this.hud = new Hud(this);
     this.distText = txt(this, W / 2, 40, '', 8, C.text, { align: 'center' }).setDepth(801);
     this.counts = txt(this, W / 2, H - 16, '', 8, C.text, { align: 'center' }).setDepth(801);
-    this.add.rectangle(0, H - 22, W, 22, 0x0b0d1a, 0.85).setOrigin(0).setDepth(800);
+    this.add.rectangle(0, H - 22, W, 22, 0x1a1c2c, 0.85).setOrigin(0).setDepth(800);
 
     new Gesture(this, {
       onDown: (x, y) => this.tryRamAt(x, y),
@@ -171,23 +185,38 @@ export class DashScene extends Phaser.Scene {
     this.tweens.add({ targets: o.spr, x: o.spr.x + dir * 160, y: o.spr.y - 60, angle: dir * 540, duration: 500, onComplete: () => o.spr.destroy() });
   }
 
+  /** The lane a slow thing on screen is holding, or -1. */
+  private reserved(): number {
+    for (const o of this.obs) if (!o.done && (o.kind === 'grandma' || o.kind === 'puddle') && o.spr.y < H + 30) return o.lane;
+    return -1;
+  }
+
   private spawn(): void {
     const leg = LEGS[this.leg];
-    const blocked = Math.random() < (this.leg === 0 ? 0.3 : 0.5) ? 2 : 1;
-    const lanes = Phaser.Utils.Array.Shuffle([0, 1, 2]);
-    for (let i = 0; i < blocked; i++) {
-      const roll = Math.random();
-      const kind: Kind = roll < 0.58 ? 'cart' : roll < 0.8 ? 'grandma' : 'puddle';
-      this.add1(kind, lanes[i]);
-    }
-    if (Math.random() < 0.35) this.add1(Math.random() < 0.6 ? 'coupon' : 'snack', lanes[2]);
     this.spawnIn = Phaser.Math.FloatBetween(leg.gap[0], leg.gap[1]);
+    const held = this.reserved();
+    const free = [0, 1, 2].filter((l) => l !== held);
+    // The open lane moves at most one lane per row, so you can always get there.
+    const near = free.filter((l) => Math.abs(l - this.openLane) <= 1);
+    this.openLane = Phaser.Utils.Array.GetRandom(near.length ? near : free);
+    const rest = Phaser.Utils.Array.Shuffle(free.filter((l) => l !== this.openLane));
+
+    // Grandma (or a puddle) only when nothing else is holding a lane.
+    if (held < 0 && this.grandmaIn <= 0 && rest.length) {
+      this.add1('grandma', rest.pop()!);
+      this.grandmaIn = Phaser.Math.FloatBetween(GRANDMA_EVERY[0], GRANDMA_EVERY[1]);
+    } else if (held < 0 && rest.length && Math.random() < 0.15) {
+      this.add1('puddle', rest.pop()!);
+    }
+    const carts = held < 0 && Math.random() < leg.twoBlocked ? rest.length : Math.min(1, rest.length);
+    for (let i = 0; i < carts; i++) this.add1('cart', rest[i]);
+    if (Math.random() < 0.35) this.add1(Math.random() < 0.6 ? 'coupon' : 'snack', this.openLane);
   }
 
   private add1(kind: Kind, lane: number): void {
     const key = kind === 'cart' ? (Math.random() < 0.5 ? 'cart-them' : 'cart-them2') : kind;
     const spr = this.add.image(LANES[lane], -30, key).setScale(2).setDepth(40);
-    const extra = kind === 'cart' ? Phaser.Math.Between(60, this.leg === 0 ? 110 : 150) : kind === 'grandma' ? -80 : 0;
+    const extra = kind === 'cart' ? LEGS[this.leg].cart : kind === 'grandma' ? GRANDMA_EXTRA : 0;
     this.obs.push({ spr, kind, lane, extra, done: false });
     if (kind === 'grandma' && Math.random() < 0.6) this.time.delayedCall(900, () => spr.active && say(this, spr.x, spr.y - 40, line(GRANDMA), 1400));
   }
@@ -260,6 +289,7 @@ export class DashScene extends Phaser.Scene {
 
     if (!this.finished) {
       this.spawnIn -= dt;
+      this.grandmaIn -= dt;
       if (this.spawnIn <= 0 && this.travelled < total - SPEED * 2) this.spawn();
     }
     for (const o of this.obs) {
@@ -279,7 +309,7 @@ export class DashScene extends Phaser.Scene {
     this.finished = true;
     const leg = LEGS[this.leg];
     const sign = this.add.container(W / 2, -60).setDepth(700);
-    const plate = this.add.rectangle(0, 0, 200, 56, 0x2e6be0).setStrokeStyle(3, 0xffffff);
+    const plate = this.add.rectangle(0, 0, 200, 56, 0x3b5dc9).setStrokeStyle(3, 0xf4f4f4);
     const t = txt(this, 0, -16, leg.sign, 8, C.text, { align: 'center' });
     sign.add([plate, t]);
     this.tweens.add({

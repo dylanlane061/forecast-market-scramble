@@ -16,8 +16,8 @@ export class Hud {
 
   constructor(private scene: Phaser.Scene) {
     const d = 800;
-    scene.add.rectangle(0, 0, W, 34, 0x0b0d1a, 0.92).setOrigin(0).setDepth(d);
-    this.band = scene.add.rectangle(0, 0, W, 12, 0xc8342c).setOrigin(0).setDepth(d);
+    scene.add.rectangle(0, 0, W, 34, 0x1a1c2c, 0.92).setOrigin(0).setDepth(d);
+    this.band = scene.add.rectangle(0, 0, W, 12, 0xb13e53).setOrigin(0).setDepth(d);
     this.ticker = txt(scene, W, 2, TICKER, 8, C.gold, { stroke: false }).setDepth(d + 1);
     this.ticker2 = txt(scene, W, 2, TICKER, 8, C.gold, { stroke: false }).setDepth(d + 1);
     this.ticker2.x = this.ticker.x + this.ticker.width;
@@ -30,15 +30,15 @@ export class Hud {
   /** Breaking news takes over the ticker for a few seconds. */
   breakingNews(s: string): void {
     this.breaking?.destroy();
-    this.band.setFillStyle(0xffd35a);
+    this.band.setFillStyle(0xffcd75);
     this.ticker.setVisible(false);
     this.ticker2.setVisible(false);
-    const b = txt(this.scene, W / 2, 2, s, 8, '#c8342c', { align: 'center', stroke: false }).setDepth(802);
+    const b = txt(this.scene, W / 2, 2, s, 8, '#b13e53', { align: 'center', stroke: false }).setDepth(802);
     this.breaking = b;
     this.scene.tweens.add({ targets: b, alpha: 0.2, yoyo: true, repeat: 7, duration: 180 });
     this.scene.time.delayedCall(4000, () => {
       b.destroy();
-      this.band.setFillStyle(0xc8342c);
+      this.band.setFillStyle(0xb13e53);
       this.ticker.setVisible(true);
       this.ticker2.setVisible(true);
     });

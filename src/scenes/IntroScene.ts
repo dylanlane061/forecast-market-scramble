@@ -49,14 +49,14 @@ export class IntroScene extends Phaser.Scene {
     this.layer = this.add.container(0, 0);
     const cx = W / 2;
     const ty = 150;
-    const screen = this.add.rectangle(cx, ty - 8, 224, 176, 0x1f4a8a);
-    const banner = this.add.rectangle(cx, ty - 88, 224, 16, 0xc8342c);
+    const screen = this.add.rectangle(cx, ty - 8, 224, 176, 0x29366f);
+    const banner = this.add.rectangle(cx, ty - 88, 224, 16, 0xb13e53);
     const bannerT = txt(this, cx, ty - 92, 'WINTER CATASTROPHE', 8, C.text, { align: 'center', stroke: false });
     this.tweens.add({ targets: banner, fillAlpha: 0.5, yoyo: true, repeat: -1, duration: 300 });
     // The "map": a blob of state with a frankly enormous snowflake on it.
     const map = this.add.graphics();
-    map.fillStyle(0x3a8a4a, 1).fillRect(cx - 20, ty - 70, 116, 96);
-    map.fillStyle(0x2e6b3a, 1).fillRect(cx - 20, ty - 70, 116, 6).fillRect(cx + 90, ty - 70, 6, 96);
+    map.fillStyle(0x38b764, 1).fillRect(cx - 20, ty - 70, 116, 96);
+    map.fillStyle(0x333c57, 1).fillRect(cx - 20, ty - 70, 116, 6).fillRect(cx + 90, ty - 70, 6, 96);
     const flake = this.add.image(cx + 38, ty - 26, 'bigflake').setScale(4);
     this.tweens.add({ targets: flake, angle: 360, duration: 6000, repeat: -1 });
     const amount = txt(this, cx + 38, ty + 6, '1/4 IN.', 16, C.red, { align: 'center' });
@@ -112,18 +112,17 @@ export class IntroScene extends Phaser.Scene {
     this.children.getByName('hint')?.destroy();
     this.layer.destroy();
     this.cameras.main.flash(200, 255, 255, 255);
+    this.add.image(0, 0, 'nightsky').setOrigin(0).setScale(2);
     const g = this.add.graphics();
-    g.fillStyle(0x141a3a, 1).fillRect(0, 0, W, 300);
-    g.fillStyle(0x23234a, 1).fillRect(0, 200, W, 100);
     // Distant skyline, which is on fire, a little, for reasons nobody can explain.
-    g.fillStyle(0x0b0d1a, 1);
+    g.fillStyle(0x1a1c2c, 1);
     for (let x = 0; x < W; x += 18) g.fillRect(x, 230 - ((x * 7) % 30), 14, 80);
     for (const [fx, fy] of [[20, 226], [64, 214], [112, 222], [150, 210], [240, 220]] as const) {
-      this.add.circle(fx, fy, 10, 0xff8a2a, 0.25);
+      this.add.circle(fx, fy, 10, 0xef7d57, 0.25);
       this.add.sprite(fx, fy, 'flame0').play('burn').setScale(1.5);
     }
-    g.fillStyle(0x3a3a4a, 1).fillRect(0, 300, W, H - 300);
-    g.fillStyle(0xffffff, 0.5);
+    g.fillStyle(0x333c57, 1).fillRect(0, 300, W, H - 300);
+    g.fillStyle(0x566c86, 1);
     for (let x = 6; x < W; x += 40) g.fillRect(x, 330, 20, 3);
     // The store.
     this.add.image(204, 255, 'store');
@@ -156,7 +155,7 @@ export class IntroScene extends Phaser.Scene {
       duration: 900,
       ease: 'Cubic.Out',
       onUpdate: () => {
-        if (Math.random() < 0.5) this.puff(car.x - 22, car.y + 6, 0xc9c9dd);
+        if (Math.random() < 0.5) this.puff(car.x - 22, car.y + 6, 0x566c86);
       },
       onComplete: () => {
         sfx.crash();
@@ -164,9 +163,9 @@ export class IntroScene extends Phaser.Scene {
         car.setAngle(-14);
         this.say(0);
         // The engine keeps running. It will keep running for two days.
-        this.lotTimers.push(this.time.addEvent({ delay: 220, loop: true, callback: () => this.puff(car.x - 26, car.y + 4, 0x9aa0b8) }));
+        this.lotTimers.push(this.time.addEvent({ delay: 220, loop: true, callback: () => this.puff(car.x - 26, car.y + 4, 0x566c86) }));
         this.time.delayedCall(700, () => {
-          const door = this.add.rectangle(car.x + 4, car.y - 6, 3, 12, 0x2e6be0).setOrigin(0, 0.5);
+          const door = this.add.rectangle(car.x + 4, car.y - 6, 3, 12, 0x3b5dc9).setOrigin(0, 0.5);
           this.tweens.add({ targets: door, scaleX: 4, duration: 120 });
           this.say(1);
           const me = this.add.sprite(car.x + 10, 312, 'me0').play('run-me').setScale(1.4);
@@ -209,7 +208,7 @@ export class IntroScene extends Phaser.Scene {
     for (const t of this.lotTimers) t.remove();
     this.tweens.pauseAll();
     this.anims.pauseAll();
-    this.add.rectangle(0, 0, W, H, 0x0b0d1a, 0.72).setOrigin(0).setDepth(500);
+    this.add.rectangle(0, 0, W, H, 0x1a1c2c, 0.72).setOrigin(0).setDepth(500);
     const l1 = txt(this, W / 2, 40, 'LEVEL 1', 24, C.text, { align: 'center' }).setDepth(501);
     const l2 = txt(this, W / 2, 76, LEVEL1.name, 16, C.red, { align: 'center' }).setDepth(501);
     for (const t of [l1, l2]) {
@@ -219,19 +218,19 @@ export class IntroScene extends Phaser.Scene {
     sfx.stamp();
     // The survival list, on a notepad.
     const pad = this.add.graphics().setDepth(501);
-    pad.fillStyle(0xfff3b0, 1).fillRect(36, 116, W - 72, 210);
-    pad.fillStyle(0xc8342c, 1).fillRect(36, 116, W - 72, 10);
-    pad.fillStyle(0x8fd3ff, 0.6);
+    pad.fillStyle(0xf4f4f4, 1).fillRect(36, 116, W - 72, 210);
+    pad.fillStyle(0xb13e53, 1).fillRect(36, 116, W - 72, 10);
+    pad.fillStyle(0x41a6f6, 1);
     for (let y = 150; y < 320; y += 20) pad.fillRect(40, y, W - 80, 1);
-    txt(this, W / 2, 132, 'SURVIVAL LIST', 8, '#1a1626', { align: 'center', stroke: false }).setDepth(502);
-    txt(this, W / 2, 142, '(FOR 2 DAYS)', 8, '#7a3a2a', { align: 'center', stroke: false }).setDepth(502);
+    txt(this, W / 2, 132, 'SURVIVAL LIST', 8, '#1a1c2c', { align: 'center', stroke: false }).setDepth(502);
+    txt(this, W / 2, 142, '(FOR 2 DAYS)', 8, '#5d275d', { align: 'center', stroke: false }).setDepth(502);
     const rows = [
       `[ ] ${LEVEL1.milkQuota} GALLONS MILK`,
       `[ ] ${LEVEL1.breadQuota} LOAVES BREAD`,
       '[ ] DIGNITY (OPTIONAL)',
     ];
     rows.forEach((s, i) => {
-      const t = txt(this, 50, 168 + i * 40, s, 8, i === 2 ? '#7a7a8a' : '#1a1626', { stroke: false }).setDepth(502).setAlpha(0);
+      const t = txt(this, 50, 168 + i * 40, s, 8, i === 2 ? '#566c86' : '#1a1c2c', { stroke: false }).setDepth(502).setAlpha(0);
       this.time.delayedCall(300 + i * 350, () => {
         t.setAlpha(1);
         sfx.toss();
@@ -243,7 +242,7 @@ export class IntroScene extends Phaser.Scene {
       ? 'AISLES: SWIPE TO DODGE\nTAP A CART TO RAM IT\nSHELVES: TAP, SWIPE, MASH'
       : 'AISLES: ARROWS TO DODGE\nSPACE TO RAM\nSHELVES: CLICK, ARROWS, MASH';
     txt(this, W / 2, 344, help, 8, C.dim, { align: 'center' }).setDepth(502);
-    const btn = this.add.rectangle(W / 2, 424, 150, 34, 0xc8342c).setDepth(502).setStrokeStyle(3, 0xffd35a);
+    const btn = this.add.rectangle(W / 2, 424, 150, 34, 0xb13e53).setDepth(502).setStrokeStyle(3, 0xffcd75);
     const bt = txt(this, W / 2, 416, 'START', 16, C.text, { align: 'center' }).setDepth(503);
     this.tweens.add({ targets: [btn, bt], scale: 1.08, yoyo: true, repeat: -1, duration: 350 }).resume();
   }

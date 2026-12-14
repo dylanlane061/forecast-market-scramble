@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
+import { hex, PAL } from '../art/palette';
 import { C, H, TOUCH, W } from '../config';
 import { sfx } from '../systems/audio';
 import { resetRun, run } from '../systems/run';
-import { txt } from '../systems/text';
+import { title, txt } from '../systems/text';
 
 const GRADES = [
   { min: 0, name: 'LIGHT DUSTING', note: 'You could survive. Barely. Pray.' },
@@ -19,9 +20,10 @@ export class VerdictScene extends Phaser.Scene {
 
   create(d: { fail?: boolean }): void {
     this.cameras.main.fadeIn(300);
-    this.cameras.main.setBackgroundColor('#1a1c2c');
-    this.add.image(0, 0, 'nightsky-tall').setOrigin(0).setScale(2);
-    for (let i = 0; i < 60; i++) {
+    this.cameras.main.setBackgroundColor(C.bg);
+    this.add.image(0, 0, 'sky-tall').setOrigin(0).setScale(2);
+    this.add.image(W - 30, 30, 'sun').setScale(2);
+    for (let i = 0; i < 4; i++) {
       const f = this.add.image(Math.random() * W, Math.random() * H, 'flake').setAlpha(0.3 + Math.random() * 0.5);
       this.tweens.add({ targets: f, y: H + 10, duration: 3000 + Math.random() * 4000, repeat: -1, delay: -Math.random() * 5000, onRepeat: () => (f.y = -10) });
     }
@@ -43,15 +45,16 @@ export class VerdictScene extends Phaser.Scene {
     const timeBonus = Math.max(0, Math.floor(run.timeLeft)) * 10;
     const total = run.score + timeBonus;
     const grade = [...GRADES].reverse().find((g) => total >= g.min)!;
-    txt(this, W / 2, 26, 'ARE YOU PREPARED\nFOR THE SNOW?', 16, C.blue, { align: 'center' });
+    title(this, W / 2, 10, 'ARE YOU PREPARED\nFOR THE SNOW?', 24, C.text).setLineSpacing(-4);
     // The receipt.
     const g = this.add.graphics();
-    g.fillStyle(0xf4f4f4, 1).fillRect(30, 84, W - 60, 238);
-    g.fillStyle(0xf4f4f4, 1);
+    g.fillStyle(hex(PAL.ink), 1).fillRect(28, 82, W - 56, 242);
+    g.fillStyle(hex(PAL.white), 1).fillRect(30, 84, W - 60, 238);
+    g.fillStyle(hex(PAL.white), 1);
     for (let x = 30; x < W - 30; x += 8) g.fillTriangle(x, 322, x + 4, 328, x + 8, 322);
-    const ink = '#1a1c2c';
+    const ink = PAL.ink;
     txt(this, W / 2, 94, "BIG JIM'S SUPERMART", 8, ink, { align: 'center', stroke: false });
-    txt(this, W / 2, 106, 'THANK YOU FOR PANICKING', 8, '#566c86', { align: 'center', stroke: false });
+    txt(this, W / 2, 106, 'THANK YOU FOR PANICKING', 8, PAL.slate, { align: 'center', stroke: false });
     const rows: [string, string][] = [
       [`MILK x${run.milk}`, 'GAL'],
       [`BREAD x${run.bread}`, 'LOAVES'],
@@ -73,12 +76,12 @@ export class VerdictScene extends Phaser.Scene {
     });
     this.time.delayedCall(150 * rows.length + 100, () => {
       txt(this, 42, 280, 'TOTAL', 8, ink, { stroke: false });
-      txt(this, W - 42, 280, `${total}`, 8, '#b13e53', { align: 'right', stroke: false });
-      txt(this, W / 2, 300, 'NO REFUNDS. NO REGRETS.', 8, '#566c86', { align: 'center', stroke: false });
+      txt(this, W - 42, 280, `${total}`, 8, PAL.red, { align: 'right', stroke: false });
+      txt(this, W / 2, 300, 'NO REFUNDS. NO REGRETS.', 8, PAL.slate, { align: 'center', stroke: false });
     });
     this.time.delayedCall(150 * rows.length + 600, () => {
       sfx.stamp();
-      const stamp = txt(this, W / 2, 206, grade.name, 16, '#b13e53', { align: 'center' }).setAngle(-12).setScale(3).setAlpha(0);
+      const stamp = title(this, W / 2, 196, grade.name, 28, PAL.red).setAngle(-12).setScale(3).setAlpha(0);
       this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 200, ease: 'Back.Out' });
       this.cameras.main.shake(150, 0.01);
       txt(this, W / 2, 338, grade.note, 8, C.gold, { align: 'center', wrap: 240 });
@@ -88,7 +91,7 @@ export class VerdictScene extends Phaser.Scene {
         372,
         `NEXT MORNING: 0.25 IN. OF SNOW FELL.\nIT MELTED BY 11:40 AM.\nYOU OWN ${run.milk} GALLONS OF MILK.\nIT EXPIRES FRIDAY.`,
         8,
-        C.dim,
+        C.text,
         { align: 'center' },
       );
       this.time.delayedCall(600, () => sfx.win());
@@ -97,8 +100,8 @@ export class VerdictScene extends Phaser.Scene {
 
   private failed(): void {
     sfx.lose();
-    txt(this, W / 2, 70, 'THE SNOW', 24, C.text, { align: 'center' });
-    txt(this, W / 2, 104, 'HAS ARRIVED', 24, C.red, { align: 'center' });
+    title(this, W / 2, 56, 'THE SNOW', 44, C.text);
+    title(this, W / 2, 100, 'HAS ARRIVED', 36, C.red);
     const short = [] as string[];
     if (run.milk < run.milkQuota) short.push(`${run.milkQuota - run.milk} GALLONS OF MILK`);
     if (run.bread < run.breadQuota) short.push(`${run.breadQuota - run.bread} LOAVES OF BREAD`);
@@ -113,6 +116,6 @@ export class VerdictScene extends Phaser.Scene {
       { align: 'center' },
     );
     this.add.image(W / 2, 380, 'milk').setScale(3).setAngle(90);
-    txt(this, W / 2, 404, `SNOW ON THE GROUND: 0.0 IN.`, 8, C.dim, { align: 'center' });
+    txt(this, W / 2, 404, `SNOW ON THE GROUND: 0.0 IN.`, 8, C.text, { align: 'center' });
   }
 }

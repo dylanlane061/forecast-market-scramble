@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { C, FONT } from '../config';
+import { C, FONT, TITLE_FONT } from '../config';
+
+const INK = 0x2e222f;
 
 export type Size = 8 | 16 | 24;
 
@@ -20,7 +22,7 @@ export function txt(
     align: opts.align ?? 'left',
     lineSpacing: Math.round(size * 0.5),
     wordWrap: opts.wrap ? { width: opts.wrap } : undefined,
-    stroke: opts.stroke === false ? undefined : '#1a1c2c',
+    stroke: opts.stroke === false ? undefined : C.ink,
     strokeThickness: opts.stroke === false ? 0 : size >= 16 ? 4 : 3,
   });
   if (opts.align === 'center') t.setOrigin(0.5, 0);
@@ -41,7 +43,7 @@ export function pop(scene: Phaser.Scene, x: number, y: number, s: string, color:
 const bubbles = new WeakMap<Phaser.Scene, Phaser.GameObjects.Container>();
 
 /** A speech bubble with a tail, near a speaker, big enough to read and up long enough to read it. */
-export function say(scene: Phaser.Scene, x: number, y: number, s: string, ms = 1600, color: string = '#1a1c2c'): void {
+export function say(scene: Phaser.Scene, x: number, y: number, s: string, ms = 1600, color: string = C.ink): void {
   bubbles.get(scene)?.destroy();
   const hold = Math.max(2400, ms * 1.6);
   const maxW = 236;
@@ -55,9 +57,9 @@ export function say(scene: Phaser.Scene, x: number, y: number, s: string, ms = 1
   const by = Phaser.Math.Clamp(y, h / 2 + 40, 470 - h / 2);
   const tx = Phaser.Math.Clamp(x, bx - w / 2 + 8, bx + w / 2 - 8);
   const g = scene.add.graphics();
-  g.fillStyle(0x1a1c2c, 1).fillRoundedRect(bx - w / 2 - 2, by - h / 2 - 2, w + 4, h + 4, 5);
+  g.fillStyle(INK, 1).fillRoundedRect(bx - w / 2 - 2, by - h / 2 - 2, w + 4, h + 4, 5);
   g.fillTriangle(tx - 7, by + h / 2, tx + 7, by + h / 2, tx, by + h / 2 + 10);
-  g.fillStyle(0xf4f4f4, 1).fillRoundedRect(bx - w / 2, by - h / 2, w, h, 4);
+  g.fillStyle(0xffffff, 1).fillRoundedRect(bx - w / 2, by - h / 2, w, h, 4);
   g.fillTriangle(tx - 4, by + h / 2 - 1, tx + 4, by + h / 2 - 1, tx, by + h / 2 + 6);
   t.setPosition(bx, by);
   const box = scene.add.container(0, 0, [g, t]).setDepth(950);
@@ -70,4 +72,59 @@ export function say(scene: Phaser.Scene, x: number, y: number, s: string, ms = 1
     if (!box.active) return;
     scene.tweens.add({ targets: box, alpha: 0, duration: 250, onComplete: () => box.destroy() });
   });
+}
+
+/** A big chunky title in Pixelify Sans, with a thick outline and a drop shadow, like a mobile game logo. */
+export function title(scene: Phaser.Scene, x: number, y: number, s: string, size: number, color: string = C.text): Phaser.GameObjects.Text {
+  const t = scene.add.text(x, y, s, {
+    fontFamily: TITLE_FONT,
+    fontStyle: 'bold',
+    fontSize: `${size}px`,
+    color,
+    align: 'center',
+    stroke: C.ink,
+    strokeThickness: Math.max(4, Math.round(size / 6)),
+    padding: { x: 4, y: 4 },
+  });
+  t.setShadow(0, Math.max(2, Math.round(size / 12)), C.ink, 0, true, true);
+  // Never wider than the screen, even if the title font is slow and the fallback is wider.
+  const fit = (): void => {
+    let px = size;
+    t.setFontSize(px);
+    while (t.width > 258 && px > 12) t.setFontSize((px -= 2));
+  };
+  fit();
+  document.fonts?.ready.then(() => t.active && fit());
+  return t.setOrigin(0.5, 0);
+}
+
+/** A rounded panel with a dark outline and a drop shadow under it. */
+export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill: number, edge = 0xffffff): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics();
+  g.fillStyle(INK, 1).fillRoundedRect(x - 2, y + 2, w + 4, h + 4, 8); // drop shadow
+  g.fillStyle(INK, 1).fillRoundedRect(x - 2, y - 2, w + 4, h + 4, 8);
+  g.fillStyle(fill, 1).fillRoundedRect(x, y, w, h, 6);
+  g.fillStyle(edge, 0.35).fillRoundedRect(x + 3, y + 2, w - 6, 3, 1); // a shine along the top
+  return g;
+}
+
+/** A chunky candy-style button: a coloured top over a darker lip. Returns the parts so they can pulse. */
+export function button(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  w: number,
+  label: string,
+  fill: number,
+  lip: number,
+  size: Size = 16,
+): Phaser.GameObjects.Container {
+  const h = size + 18;
+  const g = scene.add.graphics();
+  g.fillStyle(INK, 1).fillRoundedRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 8, 10);
+  g.fillStyle(lip, 1).fillRoundedRect(-w / 2, -h / 2 + 4, w, h, 8);
+  g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 8);
+  g.fillStyle(0xffffff, 0.4).fillRoundedRect(-w / 2 + 5, -h / 2 + 3, w - 10, 3, 1);
+  const t = txt(scene, 0, -size / 2, label, size, C.text, { align: 'center' });
+  return scene.add.container(x, y, [g, t]);
 }

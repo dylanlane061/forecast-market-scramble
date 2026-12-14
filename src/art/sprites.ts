@@ -1,18 +1,18 @@
 import Phaser from 'phaser';
 
-import { BAYER4, PAL } from './palette';
+import { BAYER4, PAL as P } from './palette';
 
 /**
  * All the art, drawn in code as small pixel sprites and shown at 2x.
- * NES treatment, as in the Sky Sanctuary Guardian nes-variant: every colour comes from the
- * 12-colour palette in palette.ts, and every sprite gets a 1-pixel ink outline round its
- * opaque pixels when it is baked (so a 14x18 sprite becomes 16x20). Tiles and backdrops
- * listed in NO_OUTLINE stay as drawn.
+ * Bright mobile-game treatment: Resurrect 64 colours (palette.ts), two-to-three-tone
+ * shading on every shape (light top-left, dark bottom-right), labels on the products, and a
+ * 1-pixel warm plum-black outline round each sprite's opaque pixels when it is baked (so a
+ * 14x18 sprite becomes 16x20). Tiles and backdrops listed in NO_OUTLINE stay as drawn.
  */
 
 type Ctx = CanvasRenderingContext2D;
 
-const NO_OUTLINE = new Set(['floor', 'shelf', 'shelf-side', 'shelf-side-r', 'tv', 'store', 'px', 'flake', 'bigflake', 'nightsky', 'nightsky-tall']);
+const NO_OUTLINE = new Set(['floor', 'shelf-side', 'shelf-side-r', 'tv', 'store', 'px', 'flake', 'bigflake', 'sky', 'sky-tall', 'cloud']);
 
 function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   const cv = document.createElement('canvas');
@@ -23,14 +23,14 @@ function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   return [cv, c];
 }
 
-/** A 1-pixel ink outline round every opaque pixel, on a canvas 2 pixels bigger each way. */
+/** A 1-pixel outline round every opaque pixel, on a canvas 2 pixels bigger each way. */
 function outlined(src: HTMLCanvasElement): HTMLCanvasElement {
   const w = src.width;
   const h = src.height;
   const [cv, c] = canvas(w + 2, h + 2);
   const a = src.getContext('2d')!.getImageData(0, 0, w, h).data;
   const on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && a[(y * w + x) * 4 + 3] > 110;
-  c.fillStyle = PAL.ink;
+  c.fillStyle = P.ink;
   for (let y = -1; y <= h; y++) {
     for (let x = -1; x <= w; x++) {
       if (!on(x, y) && (on(x + 1, y) || on(x - 1, y) || on(x, y + 1) || on(x, y - 1))) c.fillRect(x + 1, y + 1, 1, 1);
@@ -47,9 +47,21 @@ function bake(scene: Phaser.Scene, key: string, w: number, h: number, draw: (c: 
   scene.textures.addCanvas(key, NO_OUTLINE.has(key) ? cv : outlined(cv));
 }
 
-/** The night sky from the nes-variant: ink at the top, navy, then plum at the horizon, Bayer-dithered between bands. */
-function nightSky(c: Ctx, w: number, h: number): void {
-  const ramp = [PAL.ink, PAL.ink, PAL.navy, PAL.navy, PAL.plum];
+function r(c: Ctx, x: number, y: number, w: number, h: number, col: string): void {
+  c.fillStyle = col;
+  c.fillRect(x, y, w, h);
+}
+
+/** A shaded block: base colour, a light edge top and left, a dark edge bottom and right. */
+function box(c: Ctx, x: number, y: number, w: number, h: number, base: string, light?: string, dark?: string): void {
+  r(c, x, y, w, h, base);
+  if (light) (r(c, x, y, w, 1, light), r(c, x, y, 1, h, light));
+  if (dark) (r(c, x, y + h - 1, w, 1, dark), r(c, x + w - 1, y, 1, h, dark));
+}
+
+/** The sunny sky: deep blue at the top fading to ice and nearly white at the horizon, with puffy clouds. */
+function daySky(c: Ctx, w: number, h: number): void {
+  const ramp = [P.sky, P.sky, P.ice, P.ice, P.white];
   for (let y = 0; y < h; y++) {
     const k = Math.min(0.999, y / h) * (ramp.length - 1);
     const i = Math.floor(k);
@@ -59,25 +71,21 @@ function nightSky(c: Ctx, w: number, h: number): void {
       c.fillRect(x, y, 1, 1);
     }
   }
-  // A few stars, white and gold, on whole pixels.
-  let n = 7;
-  const rnd = (): number => (n = (n * 16807) % 2147483647) / 2147483647;
-  for (let s = 0; s < 60; s++) {
-    const x = Math.floor(rnd() * w);
-    const y = Math.floor(rnd() * h * 0.7);
-    c.fillStyle = rnd() < 0.2 ? PAL.gold : PAL.white;
-    c.fillRect(x, y, 1, 1);
+  for (const [cx, cy, s] of [[18, 20, 1], [96, 12, 0.8], [70, 46, 1.2], [120, 70, 0.9], [10, 84, 0.8]] as const) {
+    if (cy > h - 10) continue;
+    cloud(c, cx, cy, s);
   }
 }
 
-function r(c: Ctx, x: number, y: number, w: number, h: number, col: string): void {
-  c.fillStyle = col;
-  c.fillRect(x, y, w, h);
+function cloud(c: Ctx, x: number, y: number, s = 1): void {
+  const puffs: [number, number, number][] = [[0, 4, 5], [6, 1, 7], [14, 3, 6], [20, 5, 4]];
+  for (const [px, py, rad] of puffs) {
+    const R = rad * s;
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (i * i + j * j <= R * R) r(c, Math.round(x + px * s + i), Math.round(y + py * s + j), 1, 1, j > R * 0.35 ? P.mist : P.white);
+  }
 }
 
-const INK = PAL.ink;
-
-/** A 3x5 pixel font (N is 4x5) for labels on the art itself (MILK on the jug, BREAD on the bag). */
+/** A 3x5 pixel font (N is 4x5) for labels on the art itself (MILK on the carton, BREAD on the bag). */
 const GLYPHS: Record<string, string> = {
   A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110',
   E: '111100110100111', F: '111100110100100', G: '011100101101011', H: '101101111101101',
@@ -103,344 +111,375 @@ function tiny(c: Ctx, x: number, y: number, s: string, col: string): void {
 /* ---------- Items ---------- */
 
 function milk(c: Ctx): void {
-  // 18 x 22 gallon jug with MILK across the label, so nobody wonders what it is.
-  r(c, 7, 0, 4, 2, PAL.blue); // cap
-  r(c, 6, 2, 6, 2, PAL.white); // neck
-  r(c, 3, 4, 12, 2, PAL.white); // shoulder
-  r(c, 1, 6, 16, 15, PAL.white);
-  r(c, 12, 6, 3, 3, PAL.steel); // handle hole
-  r(c, 2, 7, 1, 3, PAL.sky); // shine
-  r(c, 1, 11, 16, 7, PAL.blue); // label
-  tiny(c, 2, 12, 'MILK', PAL.white);
-  r(c, 1, 20, 16, 1, PAL.steel);
+  // 18 x 22 milk carton: white gable top, blue carton, a big white MILK label.
+  r(c, 6, 0, 6, 2, P.white); // the fin
+  r(c, 9, 0, 3, 2, P.mist);
+  r(c, 4, 2, 10, 1, P.white);
+  r(c, 3, 3, 12, 1, P.white);
+  r(c, 2, 4, 14, 2, P.white);
+  r(c, 9, 2, 5, 1, P.mist); // the far slope of the roof, in shade
+  r(c, 9, 3, 6, 1, P.mist);
+  r(c, 9, 4, 7, 2, P.mist);
+  box(c, 1, 6, 16, 15, P.blue, P.sky, P.deep);
+  r(c, 1, 6, 16, 1, P.deep); // seam under the roof
+  r(c, 1, 10, 16, 7, P.white); // label
+  r(c, 1, 16, 16, 1, P.mist);
+  tiny(c, 2, 11, 'MILK', P.blue);
+  r(c, 3, 8, 2, 1, P.ice); // a splash of shine
+  r(c, 3, 18, 1, 1, P.white);
+  r(c, 5, 19, 1, 1, P.ice);
 }
 
 function bread(c: Ctx): void {
-  // 22 x 16 bagged loaf on its side, BREAD on the bag.
-  r(c, 1, 2, 20, 13, PAL.gold);
-  r(c, 0, 4, 22, 10, PAL.gold);
-  r(c, 2, 1, 18, 3, PAL.orange); // crust on top
-  r(c, 4, 0, 4, 1, PAL.orange);
-  r(c, 12, 0, 5, 1, PAL.orange);
-  r(c, 0, 6, 22, 7, PAL.white); // bag label
-  tiny(c, 2, 7, 'BREAD', PAL.crimson);
-  r(c, 1, 14, 20, 1, PAL.orange);
+  // 22 x 16 loaf: a golden domed crust with score marks, and a BREAD label round its middle.
+  r(c, 5, 0, 12, 1, P.tan);
+  r(c, 2, 1, 18, 1, P.tan);
+  r(c, 1, 2, 20, 1, P.tan);
+  r(c, 0, 3, 22, 11, P.tan);
+  r(c, 6, 1, 10, 1, P.butter); // the shine on top
+  r(c, 3, 2, 14, 1, P.butter);
+  r(c, 21, 3, 1, 11, P.rust);
+  for (const s of [4, 10, 16]) (r(c, s, 3, 2, 1, P.peach), r(c, s + 1, 4, 2, 1, P.peach), r(c, s + 2, 5, 1, 1, P.butter));
+  r(c, 0, 7, 22, 7, P.white); // label
+  r(c, 0, 13, 22, 1, P.mist);
+  tiny(c, 2, 8, 'BREAD', P.red);
+  r(c, 1, 14, 20, 1, P.rust);
+  r(c, 3, 15, 16, 1, P.brown);
 }
 
 /* ---------- People, from behind and the side (shelf view) ---------- */
 
 function playerBack(c: Ctx): void {
   // 24 x 30: you, from behind. Red flannel, camo cap on backwards, hair poking out.
-  r(c, 7, 0, 10, 3, '#38b764');
-  r(c, 6, 2, 12, 3, '#38b764');
-  r(c, 9, 1, 2, 1, '#566c86');
-  r(c, 5, 5, 14, 8, '#5d275d'); // hair
-  r(c, 4, 7, 2, 4, '#ef7d57'); // ears
-  r(c, 18, 7, 2, 4, '#ef7d57');
-  r(c, 8, 13, 8, 2, '#ef7d57'); // neck
-  r(c, 2, 15, 20, 15, '#b13e53'); // flannel
-  for (let x = 2; x < 22; x += 4) r(c, x, 15, 1, 15, '#b13e53');
-  for (let y = 18; y < 30; y += 4) r(c, 2, y, 20, 1, '#b13e53');
-  r(c, 0, 16, 3, 10, '#b13e53'); // arms
-  r(c, 21, 16, 3, 10, '#b13e53');
-  r(c, 0, 26, 3, 3, '#ef7d57');
-  r(c, 21, 26, 3, 3, '#ef7d57');
+  box(c, 6, 0, 12, 5, P.green, P.lime, P.pine);
+  r(c, 9, 1, 2, 2, P.pine);
+  r(c, 14, 2, 2, 1, P.brown);
+  r(c, 10, 4, 4, 1, P.pine); // the strap
+  r(c, 5, 5, 14, 8, P.brown); // hair
+  r(c, 6, 5, 4, 1, P.rust);
+  r(c, 4, 7, 2, 4, P.skin); // ears
+  r(c, 18, 7, 2, 4, P.skin);
+  r(c, 8, 13, 8, 2, P.tan); // neck
+  box(c, 2, 15, 20, 15, P.red, P.rose, P.crimson); // flannel
+  for (let x = 5; x < 22; x += 5) r(c, x, 15, 1, 15, P.crimson);
+  for (let y = 19; y < 30; y += 5) r(c, 2, y, 20, 1, P.crimson);
+  r(c, 11, 15, 2, 15, P.crimson);
+  box(c, 0, 16, 3, 10, P.red, P.rose, P.crimson); // arms
+  box(c, 21, 16, 3, 10, P.red, P.rose, P.crimson);
+  box(c, 0, 26, 3, 3, P.skin, P.peach, P.tan);
+  box(c, 21, 26, 3, 3, P.skin, P.peach, P.tan);
 }
 
 function churchLady(c: Ctx): void {
-  // 28 x 40: enormous hat, pearls, purple suit, pointed finger of judgment.
-  r(c, 0, 6, 28, 3, '#5d275d'); // brim
-  r(c, 6, 0, 16, 7, '#5d275d');
-  r(c, 8, 1, 3, 3, '#ffcd75'); // hat flower
-  r(c, 17, 2, 3, 3, '#ffcd75');
-  r(c, 8, 9, 12, 10, '#b13e53'); // face
-  r(c, 6, 9, 3, 8, '#f4f4f4'); // curls
-  r(c, 19, 9, 3, 8, '#f4f4f4');
-  r(c, 10, 12, 2, 2, INK);
-  r(c, 16, 12, 2, 2, INK);
-  r(c, 11, 16, 6, 1, '#b13e53'); // pursed lips
-  r(c, 9, 19, 10, 2, '#f4f4f4'); // pearls
-  for (let x = 9; x < 19; x += 2) r(c, x, 20, 1, 1, '#566c86');
-  r(c, 4, 21, 20, 19, '#5d275d'); // suit
-  r(c, 13, 21, 2, 19, '#5d275d');
-  r(c, 0, 23, 5, 10, '#5d275d');
-  r(c, 23, 23, 5, 10, '#5d275d');
+  // 28 x 40: enormous hat with flowers, pearls, purple Sunday suit, a look of judgment.
+  r(c, 0, 6, 28, 3, P.plum); // brim
+  r(c, 0, 6, 28, 1, P.violet);
+  box(c, 6, 0, 16, 7, P.violet, P.lilac, P.plum);
+  for (const fx of [8, 17]) (r(c, fx, 1, 3, 3, P.pink), r(c, fx + 1, 2, 1, 1, P.lemon), r(c, fx + 2, 4, 2, 1, P.green));
+  box(c, 8, 9, 12, 10, P.skin, P.peach, P.tan); // face
+  r(c, 6, 9, 3, 8, P.white); // curls
+  r(c, 19, 9, 3, 8, P.white);
+  r(c, 6, 15, 3, 2, P.mist);
+  r(c, 19, 15, 3, 2, P.mist);
+  r(c, 9, 11, 3, 1, P.ink); // brows, unimpressed
+  r(c, 16, 11, 3, 1, P.ink);
+  r(c, 10, 12, 2, 2, P.ink);
+  r(c, 16, 12, 2, 2, P.ink);
+  r(c, 9, 15, 2, 1, P.rose); // rouge
+  r(c, 17, 15, 2, 1, P.rose);
+  r(c, 11, 16, 6, 1, P.pink); // pursed lips
+  r(c, 9, 19, 10, 2, P.white); // pearls
+  for (let x = 9; x < 19; x += 2) r(c, x, 20, 1, 1, P.mist);
+  box(c, 4, 21, 20, 19, P.violet, P.lilac, P.plum); // suit
+  r(c, 13, 21, 2, 19, P.plum);
+  r(c, 9, 24, 3, 2, P.pink); // a brooch
+  box(c, 0, 23, 5, 10, P.violet, P.lilac, P.plum);
+  box(c, 23, 23, 5, 10, P.violet, P.lilac, P.plum);
+  r(c, 0, 33, 5, 3, P.white); // gloves
+  r(c, 23, 33, 5, 3, P.white);
 }
 
 function cartRammer(c: Ctx): void {
   // 28 x 40: trucker cap, wraparound shades, mustache, sleeveless camo.
-  r(c, 5, 0, 18, 6, '#ef7d57');
-  r(c, 5, 0, 18, 2, '#f4f4f4');
-  r(c, 3, 5, 22, 2, '#ef7d57'); // bill
-  r(c, 6, 7, 16, 12, '#ef7d57'); // face
-  r(c, 6, 9, 16, 3, INK); // shades
-  r(c, 8, 10, 4, 1, '#41a6f6');
-  r(c, 16, 10, 4, 1, '#41a6f6');
-  r(c, 8, 14, 12, 3, '#5d275d'); // mustache
-  r(c, 10, 17, 8, 1, '#b13e53');
-  r(c, 3, 19, 22, 21, '#333c57'); // camo vest
-  r(c, 6, 23, 5, 4, '#333c57');
-  r(c, 15, 28, 6, 5, '#566c86');
-  r(c, 8, 33, 5, 4, '#333c57');
-  r(c, 0, 19, 4, 14, '#ef7d57'); // big arms
-  r(c, 24, 19, 4, 14, '#ef7d57');
+  box(c, 5, 0, 18, 6, P.red, P.rose, P.crimson);
+  r(c, 8, 1, 12, 3, P.white); // the cap's front panel
+  r(c, 11, 2, 6, 1, P.red);
+  r(c, 3, 5, 22, 2, P.crimson); // bill
+  box(c, 6, 7, 16, 12, P.skin, P.peach, P.tan); // face
+  r(c, 6, 9, 16, 3, P.ink); // shades
+  r(c, 8, 10, 4, 1, P.ice);
+  r(c, 16, 10, 4, 1, P.ice);
+  r(c, 8, 14, 12, 3, P.brown); // mustache
+  r(c, 9, 14, 3, 1, P.rust);
+  r(c, 10, 17, 8, 1, P.crimson);
+  box(c, 3, 19, 22, 21, P.pine, P.green, P.shadow); // camo vest
+  r(c, 6, 23, 5, 4, P.brown);
+  r(c, 15, 28, 6, 5, P.lime);
+  r(c, 8, 33, 5, 4, P.shadow);
+  r(c, 17, 21, 4, 3, P.lime);
+  box(c, 0, 19, 4, 14, P.skin, P.peach, P.tan); // big arms
+  box(c, 24, 19, 4, 14, P.skin, P.peach, P.tan);
 }
 
-function hand(c: Ctx, sleeve: string, cuff: string, skin: string): void {
+function hand(c: Ctx, sleeve: string, dark: string, cuff: string): void {
   // 40 x 10, reaching right. Sleeve runs off the left edge.
   r(c, 0, 1, 26, 8, sleeve);
+  r(c, 0, 7, 26, 2, dark);
   r(c, 24, 0, 3, 10, cuff);
-  r(c, 27, 2, 9, 6, skin);
-  r(c, 34, 1, 5, 2, skin); // fingers
-  r(c, 35, 4, 5, 2, skin);
-  r(c, 34, 7, 4, 2, skin);
-  r(c, 29, 0, 3, 2, skin); // thumb
+  r(c, 27, 2, 9, 6, P.skin);
+  r(c, 27, 6, 9, 2, P.tan);
+  r(c, 34, 1, 5, 2, P.skin); // fingers
+  r(c, 35, 4, 5, 2, P.skin);
+  r(c, 34, 7, 4, 2, P.tan);
+  r(c, 29, 0, 3, 2, P.peach); // thumb
 }
 
 /* ---------- Shelf view set ---------- */
 
-function shelf(c: Ctx, w: number, h: number): void {
-  r(c, 0, 0, w, h, '#333c57');
-  // back panel pegboard
-  r(c, 4, 4, w - 8, h - 8, '#333c57');
-  for (let y = 8; y < h - 8; y += 6) for (let x = 8; x < w - 8; x += 6) r(c, x, y, 1, 1, '#333c57');
-  // three shelf boards
-  for (const y of [56, 92, 128]) {
-    r(c, 2, y, w - 4, 4, '#566c86');
-    r(c, 2, y + 4, w - 4, 2, '#566c86');
-    r(c, 10, y + 6, 18, 4, '#ffcd75'); // price tag
-    r(c, w - 30, y + 6, 18, 4, '#ef7d57');
-  }
-  // sign on top
-  r(c, 0, 0, w, 16, '#1a1c2c');
-}
-
 function cartFront(c: Ctx): void {
-  // 34 x 26: the cart, seen from behind, beside you.
-  r(c, 0, 2, 34, 2, '#566c86');
-  for (let x = 1; x < 34; x += 4) r(c, x, 4, 1, 14, '#566c86');
-  for (let y = 6; y < 18; y += 4) r(c, 1, y, 32, 1, '#566c86');
-  r(c, 0, 4, 2, 14, '#566c86');
-  r(c, 32, 4, 2, 14, '#566c86');
-  r(c, 0, 18, 34, 2, '#566c86');
-  r(c, 2, 20, 2, 4, '#566c86');
-  r(c, 30, 20, 2, 4, '#566c86');
-  r(c, 1, 23, 5, 3, INK);
-  r(c, 28, 23, 5, 3, INK);
+  // 34 x 26: the cart, seen from behind, beside you. Chrome wire, orange trim, orange wheels.
+  r(c, 0, 2, 34, 3, P.orange);
+  r(c, 0, 2, 34, 1, P.amber);
+  for (let x = 1; x < 34; x += 4) r(c, x, 5, 1, 13, P.steel);
+  for (let y = 7; y < 18; y += 4) r(c, 1, y, 32, 1, P.steel);
+  r(c, 0, 5, 2, 13, P.mist);
+  r(c, 32, 5, 2, 13, P.steel);
+  r(c, 0, 18, 34, 2, P.mist);
+  r(c, 0, 19, 34, 1, P.steel);
+  r(c, 2, 20, 2, 3, P.steel);
+  r(c, 30, 20, 2, 3, P.steel);
+  box(c, 1, 22, 5, 4, P.orange, P.amber, P.rust);
+  box(c, 28, 22, 5, 4, P.orange, P.amber, P.rust);
 }
 
 function warn(c: Ctx): void {
   // 16 x 16 warning sign
-  c.fillStyle = INK;
+  c.fillStyle = P.ink;
   c.beginPath();
   c.moveTo(8, 0);
   c.lineTo(16, 15);
   c.lineTo(0, 15);
   c.closePath();
   c.fill();
-  c.fillStyle = '#ffcd75';
+  c.fillStyle = P.gold;
   c.beginPath();
   c.moveTo(8, 2);
   c.lineTo(14, 14);
   c.lineTo(2, 14);
   c.closePath();
   c.fill();
-  r(c, 7, 5, 2, 5, INK);
-  r(c, 7, 11, 2, 2, INK);
+  r(c, 3, 13, 11, 1, P.amber);
+  r(c, 7, 5, 2, 5, P.ink);
+  r(c, 7, 11, 2, 2, P.ink);
 }
 
 /* ---------- Top-down aisle ---------- */
 
-/** A shopping cart from above, with groceries piled in it. 18 x 15 at (x, y). */
+/** A shopping cart from above, piled with groceries. 18 x 15 at (x, y). */
 function basket(c: Ctx, x: number, y: number): void {
-  r(c, x, y, 18, 15, PAL.steel);
-  r(c, x + 1, y + 1, 16, 13, PAL.slate);
-  r(c, x + 2, y + 2, 5, 6, PAL.white); // a jug
-  r(c, x + 3, y + 2, 3, 1, PAL.blue);
-  r(c, x + 8, y + 2, 7, 4, PAL.gold); // a loaf
-  r(c, x + 9, y + 2, 5, 1, PAL.orange);
-  r(c, x + 9, y + 8, 6, 5, PAL.crimson); // a box of something
-  r(c, x + 2, y + 9, 5, 4, PAL.green);
-  for (let k = 5; k < 17; k += 4) r(c, x + k, y + 1, 1, 13, PAL.steel); // wires
-  r(c, x + 1, y + 7, 16, 1, PAL.steel);
+  box(c, x, y, 18, 15, P.steel, P.white, P.slate);
+  r(c, x + 1, y + 1, 16, 13, P.mist);
+  for (let k = 5; k < 17; k += 4) r(c, x + k, y + 1, 1, 13, P.steel); // wires
+  r(c, x + 1, y + 7, 16, 1, P.steel);
+  box(c, x + 2, y + 2, 5, 6, P.blue, P.sky, P.deep); // a carton of milk
+  r(c, x + 2, y + 2, 5, 2, P.white);
+  box(c, x + 8, y + 2, 7, 5, P.tan, P.butter, P.rust); // a loaf
+  box(c, x + 9, y + 8, 6, 5, P.red, P.rose, P.crimson); // a box of something
+  box(c, x + 2, y + 9, 5, 4, P.lime, P.lemon, P.green); // a lettuce
 }
 
 function cartMe(c: Ctx): void {
   // 20 x 34: you, from behind and above, pushing your cart up the aisle.
   basket(c, 1, 0);
-  r(c, 0, 15, 20, 2, PAL.crimson); // handle
-  r(c, 2, 15, 3, 2, PAL.orange); // hands
-  r(c, 15, 15, 3, 2, PAL.orange);
-  r(c, 2, 17, 3, 5, PAL.crimson); // arms
-  r(c, 15, 17, 3, 5, PAL.crimson);
-  r(c, 2, 21, 16, 7, PAL.crimson); // flannel shoulders
-  r(c, 6, 21, 1, 7, PAL.plum);
-  r(c, 13, 21, 1, 7, PAL.plum);
-  r(c, 6, 18, 8, 8, PAL.green); // camo cap, on backwards
-  r(c, 7, 19, 2, 2, PAL.slate);
-  r(c, 11, 22, 2, 2, PAL.slate);
-  r(c, 7, 26, 6, 2, PAL.green); // the bill, pointing at you
-  r(c, 5, 28, 4, 5, PAL.navy); // jeans
-  r(c, 11, 28, 4, 5, PAL.navy);
-  r(c, 5, 33, 4, 1, PAL.slate);
-  r(c, 11, 33, 4, 1, PAL.slate);
+  r(c, 0, 15, 20, 2, P.orange); // handle
+  r(c, 0, 15, 20, 1, P.amber);
+  r(c, 2, 15, 3, 2, P.skin); // hands
+  r(c, 15, 15, 3, 2, P.skin);
+  box(c, 2, 17, 3, 5, P.red, P.rose, P.crimson); // arms
+  box(c, 15, 17, 3, 5, P.red, P.rose, P.crimson);
+  box(c, 2, 21, 16, 7, P.red, P.rose, P.crimson); // flannel shoulders
+  r(c, 6, 21, 1, 7, P.crimson);
+  r(c, 13, 21, 1, 7, P.crimson);
+  box(c, 6, 18, 8, 8, P.green, P.lime, P.pine); // camo cap, on backwards
+  r(c, 7, 20, 2, 2, P.pine);
+  r(c, 11, 22, 2, 2, P.brown);
+  r(c, 7, 26, 6, 2, P.pine); // the bill, pointing at you
+  box(c, 5, 28, 4, 5, P.blue, P.sky, P.deep); // jeans
+  box(c, 11, 28, 4, 5, P.blue, P.sky, P.deep);
+  r(c, 5, 33, 4, 1, P.shadow);
+  r(c, 11, 33, 4, 1, P.shadow);
 }
 
-function cartThem(c: Ctx, shirt: string, hair: string): void {
+function cartThem(c: Ctx, shirt: string, light: string, dark: string, hair: string): void {
   // 20 x 34: a shopper charging at you, face first, their cart out in front.
   r(c, 5, 0, 10, 3, hair);
-  r(c, 5, 2, 10, 7, PAL.orange); // face
+  box(c, 5, 2, 10, 7, P.skin, P.peach, P.tan); // face
   r(c, 4, 2, 1, 4, hair);
   r(c, 15, 2, 1, 4, hair);
-  r(c, 6, 3, 3, 1, INK); // furious brows
-  r(c, 11, 3, 3, 1, INK);
-  r(c, 7, 4, 2, 2, INK);
-  r(c, 11, 4, 2, 2, INK);
-  r(c, 8, 7, 4, 2, INK); // yelling
-  r(c, 2, 9, 16, 7, shirt);
-  r(c, 2, 15, 3, 3, shirt);
-  r(c, 15, 15, 3, 3, shirt);
-  r(c, 2, 17, 3, 1, PAL.orange);
-  r(c, 15, 17, 3, 1, PAL.orange);
-  r(c, 0, 18, 20, 2, PAL.gold); // their handle
+  r(c, 6, 3, 3, 1, P.ink); // furious brows
+  r(c, 11, 3, 3, 1, P.ink);
+  r(c, 7, 4, 2, 2, P.ink);
+  r(c, 11, 4, 2, 2, P.ink);
+  r(c, 8, 6, 4, 3, P.ink); // yelling
+  r(c, 9, 8, 2, 1, P.red);
+  box(c, 2, 9, 16, 7, shirt, light, dark);
+  box(c, 2, 15, 3, 3, shirt, light, dark);
+  box(c, 15, 15, 3, 3, shirt, light, dark);
+  r(c, 2, 17, 3, 1, P.skin);
+  r(c, 15, 17, 3, 1, P.skin);
+  r(c, 0, 18, 20, 2, P.orange); // their handle
+  r(c, 0, 18, 20, 1, P.amber);
   basket(c, 1, 19);
 }
 
 function grandma(c: Ctx): void {
   // 26 x 36: Grandma on her mobility scooter, from behind. She is going your way. Slowly.
-  r(c, 2, 1, 2, 5, INK); // front wheels
-  r(c, 20, 1, 2, 5, INK);
-  r(c, 4, 0, 16, 6, PAL.steel); // front basket, full of coupons
-  r(c, 5, 1, 14, 4, PAL.slate);
-  r(c, 6, 1, 5, 3, PAL.green);
-  r(c, 12, 2, 6, 2, PAL.gold);
-  r(c, 11, 5, 2, 3, PAL.steel); // tiller
-  r(c, 3, 7, 18, 2, PAL.steel); // handlebar
-  r(c, 3, 7, 3, 2, PAL.orange); // hands
-  r(c, 18, 7, 3, 2, PAL.orange);
-  r(c, 3, 9, 3, 7, PAL.plum); // cardigan arms
-  r(c, 18, 9, 3, 7, PAL.plum);
-  r(c, 4, 11, 16, 9, PAL.plum); // cardigan
-  r(c, 7, 8, 10, 9, PAL.white); // a magnificent head of white hair
-  r(c, 6, 9, 1, 6, PAL.white);
-  r(c, 17, 9, 1, 6, PAL.white);
-  r(c, 10, 6, 4, 3, PAL.white); // the bun
-  r(c, 13, 6, 1, 1, PAL.gold); // hairpin
-  r(c, 9, 11, 6, 5, PAL.orange); // she has turned round to look at you
-  r(c, 9, 12, 2, 2, PAL.sky); // big glasses
-  r(c, 13, 12, 2, 2, PAL.sky);
-  r(c, 11, 12, 2, 1, INK);
-  r(c, 11, 15, 3, 1, INK); // a smirk
-  r(c, 2, 19, 20, 13, PAL.crimson); // scooter body
-  r(c, 5, 18, 14, 3, PAL.navy); // seat back
+  r(c, 2, 1, 2, 5, P.ink); // front wheels
+  r(c, 20, 1, 2, 5, P.ink);
+  box(c, 4, 0, 16, 6, P.steel, P.white, P.slate); // front basket, full of coupons
+  r(c, 5, 1, 14, 4, P.mist);
+  box(c, 6, 1, 5, 3, P.lime, P.lemon, P.green);
+  box(c, 12, 2, 6, 2, P.gold, P.lemon, P.amber);
+  r(c, 11, 5, 2, 3, P.steel); // tiller
+  r(c, 3, 7, 18, 2, P.slate); // handlebar
+  r(c, 3, 7, 3, 2, P.skin); // hands
+  r(c, 18, 7, 3, 2, P.skin);
+  box(c, 3, 9, 3, 7, P.violet, P.lilac, P.plum); // cardigan arms
+  box(c, 18, 9, 3, 7, P.violet, P.lilac, P.plum);
+  box(c, 4, 11, 16, 9, P.violet, P.lilac, P.plum); // cardigan
+  r(c, 7, 8, 10, 9, P.white); // a magnificent head of white hair
+  r(c, 6, 9, 1, 6, P.white);
+  r(c, 17, 9, 1, 6, P.white);
+  r(c, 7, 15, 10, 2, P.mist);
+  r(c, 10, 6, 4, 3, P.white); // the bun
+  r(c, 13, 6, 1, 1, P.pink); // hairpin
+  box(c, 9, 11, 6, 5, P.skin, P.peach, P.tan); // she has turned round to look at you
+  r(c, 9, 12, 2, 2, P.ice); // big glasses
+  r(c, 13, 12, 2, 2, P.ice);
+  r(c, 11, 12, 2, 1, P.ink);
+  r(c, 11, 15, 3, 1, P.crimson); // a smirk
+  box(c, 2, 19, 20, 13, P.red, P.rose, P.crimson); // scooter body
+  box(c, 5, 18, 14, 3, P.navy, P.deep, P.ink); // seat back
   // Slow-moving-vehicle triangle on the back.
-  for (let k = 0; k < 6; k++) r(c, 12 - k, 22 + k, 2 * k + 1, 1, PAL.orange);
-  r(c, 1, 31, 22, 2, PAL.steel); // bumper
-  r(c, 0, 25, 3, 8, INK); // rear wheels
-  r(c, 21, 25, 3, 8, INK);
-  r(c, 23, 6, 1, 20, PAL.steel); // flag pole
-  r(c, 24, 6, 2, 4, PAL.orange);
+  for (let k = 0; k < 6; k++) r(c, 12 - k, 22 + k, 2 * k + 1, 1, k === 5 ? P.amber : P.orange);
+  r(c, 12, 24, 1, 2, P.lemon);
+  r(c, 1, 31, 22, 2, P.mist); // bumper
+  r(c, 1, 32, 22, 1, P.steel);
+  r(c, 0, 25, 3, 8, P.ink); // rear wheels
+  r(c, 21, 25, 3, 8, P.ink);
+  r(c, 23, 6, 1, 20, P.steel); // flag pole
+  r(c, 24, 6, 2, 4, P.orange);
 }
 
 function puddle(c: Ctx): void {
-  // 28 x 20 spilled milk, the jug that did it, and a wet floor sign nobody reads.
+  // 28 x 20 spilled milk, the carton that did it, and a wet floor sign nobody reads.
   const rows: [number, number][] = [[7, 10], [4, 16], [2, 20], [1, 22], [1, 22], [1, 22], [2, 20], [3, 18], [5, 14], [8, 8]];
-  rows.forEach(([x, w], y) => r(c, x, y + 8, w, 1, PAL.white));
-  r(c, 3, 15, 18, 1, PAL.steel);
-  r(c, 6, 16, 12, 1, PAL.steel);
-  r(c, 5, 11, 5, 1, PAL.sky);
-  r(c, 12, 9, 8, 5, PAL.white); // the jug, on its side
-  r(c, 12, 10, 8, 2, PAL.blue);
-  r(c, 20, 10, 2, 3, PAL.blue);
-  r(c, 21, 0, 7, 12, PAL.gold); // WET FLOOR
-  r(c, 24, 2, 1, 5, INK);
-  r(c, 24, 8, 1, 2, INK);
-  r(c, 21, 12, 1, 2, PAL.gold);
-  r(c, 27, 12, 1, 2, PAL.gold);
+  rows.forEach(([x, w], y) => r(c, x, y + 8, w, 1, P.white));
+  r(c, 3, 15, 18, 1, P.mist);
+  r(c, 6, 16, 12, 1, P.mist);
+  r(c, 4, 11, 5, 1, P.ice); // gloss
+  r(c, 5, 12, 2, 1, P.ice);
+  box(c, 12, 9, 8, 5, P.blue, P.sky, P.deep); // the carton, on its side
+  r(c, 12, 10, 8, 2, P.white);
+  r(c, 20, 10, 2, 3, P.white);
+  box(c, 21, 0, 7, 12, P.gold, P.lemon, P.amber); // WET FLOOR
+  r(c, 24, 2, 1, 5, P.ink);
+  r(c, 24, 8, 1, 2, P.ink);
+  r(c, 21, 12, 1, 2, P.amber);
+  r(c, 27, 12, 1, 2, P.amber);
 }
 
 function coupon(c: Ctx): void {
   // 18 x 11, 50% OFF, cut out along the dotted line.
-  r(c, 0, 0, 18, 11, PAL.gold);
+  box(c, 0, 0, 18, 11, P.lemon, P.white, P.gold);
   for (let x = 1; x < 18; x += 2) {
-    r(c, x, 0, 1, 1, INK);
-    r(c, x, 10, 1, 1, INK);
+    r(c, x, 0, 1, 1, P.ink);
+    r(c, x, 10, 1, 1, P.ink);
   }
-  tiny(c, 3, 3, '50%', PAL.crimson);
+  tiny(c, 3, 3, '50%', P.red);
 }
 
 function snackCakes(c: Ctx): void {
   // 18 x 13 box of SNAX. Not anyone's brand in particular.
-  r(c, 0, 0, 18, 13, PAL.blue);
-  r(c, 0, 0, 18, 3, PAL.gold);
-  tiny(c, 2, 5, 'SNAX', PAL.white);
-  r(c, 0, 11, 18, 2, PAL.gold);
+  box(c, 0, 0, 18, 13, P.pink, P.rose, P.crimson);
+  r(c, 0, 0, 18, 3, P.lemon);
+  tiny(c, 2, 5, 'SNAX', P.white);
+  r(c, 0, 11, 18, 2, P.gold);
 }
 
 function floorTile(c: Ctx): void {
-  // Supermarket floor, shown at 2x: big white tiles, grey grout, the odd blue accent tile.
-  r(c, 0, 0, 32, 32, PAL.white);
-  for (let y = 16; y < 31; y++) for (let x = 16; x < 31; x++) if (BAYER4[((y & 3) << 2) | (x & 3)] < 0.25) r(c, x, y, 1, 1, PAL.sky);
-  r(c, 15, 0, 1, 32, PAL.steel);
-  r(c, 31, 0, 1, 32, PAL.steel);
-  r(c, 0, 15, 32, 1, PAL.steel);
-  r(c, 0, 31, 32, 1, PAL.steel);
-  r(c, 4, 22, 3, 1, PAL.steel); // scuffs
-  r(c, 22, 5, 2, 1, PAL.steel);
+  // Supermarket floor, shown at 2x: a peach and cream checkerboard with soft grout.
+  for (const [x, y, col] of [[0, 0, P.peach], [16, 16, P.peach], [16, 0, P.white], [0, 16, P.white]] as const) {
+    r(c, x, y, 16, 16, col);
+    r(c, x + 2, y + 2, 3, 1, P.white); // a shine on each tile
+    r(c, x + 2, y + 3, 1, 1, P.white);
+  }
+  r(c, 15, 0, 1, 32, P.skin);
+  r(c, 31, 0, 1, 32, P.skin);
+  r(c, 0, 15, 32, 1, P.skin);
+  r(c, 0, 31, 32, 1, P.skin);
 }
 
 function shelfSide(c: Ctx, flip: boolean): void {
-  // 22 x 64 shelving unit seen from above, the aisle on its right (or left, flipped): four
-  // runs of stock, an upright between each, and a white shelf edge with price tags.
+  // 22 x 64 shelving unit seen from above, the aisle on its right (or left, flipped): light grey
+  // shelves stocked with bright labelled goods, a white shelf edge with red price tags.
   const R = (x: number, y: number, w: number, h: number, col: string): void => r(c, flip ? 22 - x - w : x, y, w, h, col);
-  R(0, 0, 22, 64, PAL.slate);
-  // Milk jugs: white with blue caps.
-  for (let y = 1; y < 15; y += 5) for (let x = 2; x < 17; x += 5) (R(x, y, 4, 4, PAL.white), R(x + 1, y, 2, 1, PAL.blue));
-  // Cans: red and gold lids.
-  for (let y = 17; y < 31; y += 4) for (let x = 2; x < 17; x += 4) R(x, y, 3, 3, (x + y) % 8 < 4 ? PAL.crimson : PAL.gold);
+  R(0, 0, 22, 64, P.mist);
+  // Milk cartons: blue with white tops.
+  for (let y = 1; y < 15; y += 5) for (let x = 2; x < 17; x += 5) (R(x, y, 4, 4, P.blue), R(x, y, 4, 1, P.white), R(x + 3, y + 1, 1, 3, P.deep));
+  // Cans: red, gold and green lids with a shine.
+  const lids = [P.red, P.gold, P.green, P.orange];
+  for (let y = 17; y < 31; y += 4) for (let x = 2; x < 17; x += 4) (R(x, y, 3, 3, lids[((x + y) >> 2) % 4]), R(x, y, 1, 1, P.white));
   // Cereal boxes, edge on.
-  for (let y = 33; y < 47; y += 3) (R(2, y, 15, 2, y % 2 ? PAL.blue : PAL.orange), R(2, y, 2, 2, PAL.white));
-  // Bottles: green caps.
-  for (let y = 49; y < 63; y += 5) for (let x = 2; x < 17; x += 5) (R(x, y, 4, 4, PAL.green), R(x + 1, y + 1, 2, 2, PAL.white));
-  for (const y of [15, 31, 47, 63]) R(0, y, 18, 1, PAL.steel); // uprights
-  R(18, 0, 3, 64, PAL.white); // shelf edge
-  R(21, 0, 1, 64, PAL.steel);
-  for (const y of [6, 22, 38, 54]) R(18, y, 3, 3, PAL.gold); // price tags
+  const boxes = [P.orange, P.pink, P.sky, P.lime];
+  for (let y = 33; y < 47; y += 3) (R(2, y, 15, 2, boxes[(y / 3) % 4]), R(2, y, 2, 2, P.white));
+  // Juice bottles: amber with green caps.
+  for (let y = 49; y < 63; y += 5) for (let x = 2; x < 17; x += 5) (R(x, y, 4, 4, P.amber), R(x + 1, y + 1, 2, 2, P.green), R(x, y, 1, 1, P.lemon));
+  for (const y of [15, 31, 47, 63]) R(0, y, 18, 1, P.steel); // uprights
+  R(17, 0, 1, 64, P.steel);
+  R(18, 0, 3, 64, P.white); // shelf edge
+  R(21, 0, 1, 64, P.steel);
+  for (const y of [6, 22, 38, 54]) R(18, y, 3, 3, P.red); // price tags
 }
 
 /* ---------- Intro set ---------- */
 
 function weatherman(c: Ctx): void {
   // 40 x 44 bust: blow-dried hair, sweat, loosened tie, haunted eyes.
-  r(c, 8, 0, 24, 6, '#1a1c2c');
-  r(c, 6, 3, 28, 6, '#1a1c2c');
-  r(c, 9, 6, 22, 18, '#ef7d57');
-  r(c, 7, 11, 3, 6, '#ef7d57');
-  r(c, 30, 11, 3, 6, '#ef7d57');
-  r(c, 12, 11, 5, 4, '#f4f4f4');
-  r(c, 23, 11, 5, 4, '#f4f4f4');
-  r(c, 14, 12, 2, 2, INK);
-  r(c, 25, 12, 2, 2, INK);
-  r(c, 11, 9, 7, 1, '#1a1c2c'); // worried brows
-  r(c, 22, 9, 7, 1, '#1a1c2c');
-  r(c, 15, 19, 10, 3, INK); // open mouth
-  r(c, 16, 20, 8, 1, '#ef7d57');
-  r(c, 31, 7, 2, 3, '#41a6f6'); // sweat
-  r(c, 5, 14, 2, 3, '#41a6f6');
-  r(c, 0, 26, 40, 18, '#29366f'); // suit
-  r(c, 14, 24, 12, 8, '#f4f4f4'); // collar
-  r(c, 18, 26, 5, 18, '#ef7d57'); // tie, askew
-  r(c, 20, 24, 4, 3, '#b13e53');
+  r(c, 8, 0, 24, 6, P.brown);
+  r(c, 6, 3, 28, 6, P.brown);
+  r(c, 10, 1, 12, 2, P.rust); // the hair spray shine
+  box(c, 9, 6, 22, 18, P.skin, P.peach, P.tan);
+  r(c, 7, 11, 3, 6, P.skin);
+  r(c, 30, 11, 3, 6, P.tan);
+  r(c, 12, 11, 5, 4, P.white);
+  r(c, 23, 11, 5, 4, P.white);
+  r(c, 14, 12, 2, 2, P.ink);
+  r(c, 25, 12, 2, 2, P.ink);
+  r(c, 11, 9, 7, 1, P.brown); // worried brows
+  r(c, 22, 9, 7, 1, P.brown);
+  r(c, 11, 17, 3, 1, P.rose); // flushed
+  r(c, 26, 17, 3, 1, P.rose);
+  r(c, 15, 19, 10, 3, P.ink); // open mouth
+  r(c, 16, 21, 8, 1, P.red);
+  r(c, 31, 7, 2, 3, P.ice); // sweat
+  r(c, 5, 14, 2, 3, P.ice);
+  box(c, 0, 26, 40, 18, P.blue, P.sky, P.deep); // suit
+  r(c, 14, 24, 12, 8, P.white); // collar
+  r(c, 18, 26, 5, 18, P.red); // tie, askew
+  r(c, 21, 27, 2, 17, P.crimson);
+  r(c, 20, 24, 4, 3, P.crimson);
 }
 
 function tvFrame(c: Ctx, w: number, h: number): void {
-  // Bezel only: the screen area stays clear so the broadcast shows through.
-  r(c, 0, 0, w, h, PAL.ink);
-  r(c, 4, 4, w - 8, h - 8, PAL.slate);
+  // A chunky toy-like TV. Bezel only: the screen area stays clear so the broadcast shows through.
+  r(c, 0, 0, w, h, P.ink);
+  r(c, 3, 3, w - 6, h - 6, P.violet);
+  r(c, 3, 3, w - 6, 3, P.lilac);
+  r(c, 3, h - 6, w - 6, 3, P.plum);
   c.clearRect(8, 8, w - 16, h - 24);
-  r(c, w - 22, h - 13, 6, 6, PAL.steel); // knobs
-  r(c, w - 34, h - 13, 6, 6, PAL.steel);
-  r(c, 12, h - 12, 40, 4, PAL.steel); // speaker grille
+  for (const kx of [w - 22, w - 34]) (r(c, kx, h - 13, 6, 6, P.gold), r(c, kx, h - 13, 6, 2, P.lemon));
+  for (let x = 12; x < 52; x += 4) r(c, x, h - 12, 2, 4, P.plum); // speaker grille
 }
 
 function arMap(c: Ctx): void {
@@ -449,119 +488,148 @@ function arMap(c: Ctx): void {
   for (let y = 0; y < 40; y++) {
     const left = y > 30 ? 6 : 0;
     const right = 38 + jag[Math.floor(y / 2)];
-    r(c, left, y, right - left, 1, PAL.green);
+    r(c, left, y, right - left, 1, P.lime);
+    r(c, right - 2, y, 2, 1, P.green);
   }
   // The radar return: a white core with a dithered blue edge, right over everybody.
   for (let y = 4; y < 36; y++) {
     for (let x = 4; x < 38; x++) {
       const d = Math.hypot((x - 20) / 15, (y - 19) / 13);
       const t = BAYER4[((y & 3) << 2) | (x & 3)];
-      if (d < 0.55) r(c, x, y, 1, 1, PAL.white);
-      else if (d < 1 && t > (d - 0.55) / 0.45) r(c, x, y, 1, 1, d < 0.75 ? PAL.sky : PAL.blue);
+      if (d < 0.55) r(c, x, y, 1, 1, P.white);
+      else if (d < 1 && t > (d - 0.55) / 0.45) r(c, x, y, 1, 1, d < 0.75 ? P.ice : P.sky);
     }
   }
-  r(c, 13, 18, 2, 2, PAL.crimson); // you are here
+  r(c, 13, 18, 2, 2, P.red); // you are here
 }
 
-function car(c: Ctx, body: string): void {
+function car(c: Ctx, body: string, light: string, dark: string): void {
   // 24 x 12 side view, facing right, shown at 2x.
   r(c, 7, 0, 10, 5, body);
-  r(c, 8, 1, 4, 3, PAL.sky);
-  r(c, 13, 1, 3, 3, PAL.sky);
+  r(c, 7, 0, 10, 1, light);
+  r(c, 8, 1, 4, 3, P.ice);
+  r(c, 13, 1, 3, 3, P.ice);
+  r(c, 8, 1, 1, 2, P.white);
   r(c, 1, 4, 22, 5, body);
   r(c, 0, 5, 24, 4, body);
-  r(c, 12, 5, 1, 3, PAL.slate);
-  r(c, 22, 5, 2, 2, PAL.gold); // headlight
-  r(c, 0, 5, 1, 2, PAL.crimson);
-  r(c, 3, 8, 5, 4, INK);
-  r(c, 16, 8, 5, 4, INK);
-  r(c, 5, 9, 1, 2, PAL.steel);
-  r(c, 18, 9, 1, 2, PAL.steel);
+  r(c, 1, 4, 22, 1, light);
+  r(c, 0, 8, 24, 1, dark);
+  r(c, 12, 5, 1, 3, dark);
+  r(c, 22, 5, 2, 2, P.lemon); // headlight
+  r(c, 0, 5, 1, 2, P.red);
+  r(c, 3, 8, 5, 4, P.ink);
+  r(c, 16, 8, 5, 4, P.ink);
+  r(c, 5, 9, 1, 2, P.mist);
+  r(c, 18, 9, 1, 2, P.mist);
 }
 
 function lotCart(c: Ctx): void {
   // 14 x 10 shopping cart, side view, abandoned at a jaunty angle.
-  r(c, 3, 0, 11, 6, PAL.steel);
-  r(c, 4, 1, 9, 4, PAL.slate);
-  for (const x of [6, 9, 12]) r(c, x, 1, 1, 4, PAL.steel);
-  r(c, 0, 0, 3, 1, PAL.crimson);
-  r(c, 2, 1, 1, 3, PAL.steel);
-  r(c, 4, 6, 9, 1, PAL.steel);
-  r(c, 4, 8, 2, 2, INK);
-  r(c, 11, 8, 2, 2, INK);
+  r(c, 3, 0, 11, 6, P.steel);
+  r(c, 4, 1, 9, 4, P.mist);
+  for (const x of [6, 9, 12]) r(c, x, 1, 1, 4, P.steel);
+  r(c, 0, 0, 3, 1, P.orange);
+  r(c, 2, 1, 1, 3, P.steel);
+  r(c, 4, 6, 9, 1, P.steel);
+  r(c, 4, 8, 2, 2, P.orange);
+  r(c, 11, 8, 2, 2, P.orange);
 }
 
-function runner(c: Ctx, frame: number, shirt: string): void {
+function runner(c: Ctx, frame: number, shirt: string, dark: string): void {
   // 10 x 16 tiny panicking person, two frames.
-  r(c, 3, 0, 4, 4, '#ef7d57');
+  r(c, 3, 0, 4, 4, P.skin);
+  r(c, 3, 0, 4, 1, P.brown);
   r(c, 2, 4, 6, 6, shirt);
-  r(c, frame ? 0 : 8, 3, 2, 3, '#ef7d57'); // flailing arms
-  r(c, frame ? 8 : 0, 6, 2, 3, '#ef7d57');
-  r(c, 2, 10, 6, 2, '#29366f');
+  r(c, 2, 9, 6, 1, dark);
+  r(c, frame ? 0 : 8, 3, 2, 3, P.skin); // flailing arms
+  r(c, frame ? 8 : 0, 6, 2, 3, P.skin);
+  r(c, 2, 10, 6, 2, P.blue);
   if (frame) {
-    r(c, 1, 12, 2, 4, '#29366f');
-    r(c, 7, 12, 2, 3, '#29366f');
+    r(c, 1, 12, 2, 4, P.blue);
+    r(c, 7, 12, 2, 3, P.blue);
   } else {
-    r(c, 3, 12, 2, 4, '#29366f');
-    r(c, 5, 12, 2, 3, '#29366f');
+    r(c, 3, 12, 2, 4, P.blue);
+    r(c, 5, 12, 2, 3, P.blue);
   }
 }
 
 function store(c: Ctx): void {
-  // 66 x 56 brick storefront, shown at 2x. The name goes on the sign board in real text.
-  r(c, 0, 0, 66, 12, PAL.navy); // sign board
-  r(c, 0, 0, 66, 1, PAL.gold);
-  r(c, 0, 11, 66, 1, PAL.gold);
-  r(c, 0, 0, 1, 12, PAL.gold);
-  r(c, 65, 0, 1, 12, PAL.gold);
-  r(c, 0, 12, 66, 2, PAL.steel);
-  r(c, 0, 14, 66, 42, PAL.crimson); // brick
-  for (let k = 0; k * 3 + 14 < 56; k++) {
-    const y = 14 + k * 3;
-    r(c, 0, y + 2, 66, 1, PAL.plum);
-    for (let x = k % 2 ? 0 : 3; x < 66; x += 6) r(c, x, y, 1, 2, PAL.plum);
-  }
+  // 66 x 56 cheerful teal supermarket, shown at 2x. The name goes on the sign board in real text.
+  box(c, 0, 0, 66, 12, P.navy, P.deep, P.ink); // sign board
+  for (const sx of [3, 61]) r(c, sx, 5, 2, 2, P.lemon); // little stars
+  // Striped awning with a scalloped edge.
+  for (let x = 0; x < 66; x += 6) (r(c, x, 12, 3, 5, P.red), r(c, x + 3, 12, 3, 5, P.white));
+  for (let x = 0; x < 66; x += 3) r(c, x + 1, 17, 1, 1, x % 6 ? P.white : P.red);
+  r(c, 0, 12, 66, 1, P.crimson);
+  // Teal siding.
+  r(c, 0, 18, 66, 38, P.aqua);
+  for (let y = 21; y < 54; y += 4) r(c, 0, y, 66, 1, P.teal);
+  r(c, 0, 18, 66, 1, P.mint);
   for (const wx of [2, 42]) {
-    r(c, wx, 26, 22, 22, INK); // lit windows, full of silhouettes
-    r(c, wx + 1, 27, 20, 20, PAL.gold);
+    box(c, wx, 26, 22, 22, P.white, P.white, P.mist); // window frame
+    r(c, wx + 1, 27, 20, 20, P.ice); // glass, full of panicking silhouettes
     for (const [px, h] of [[3, 9], [8, 11], [13, 8], [17, 10]]) {
-      r(c, wx + px, 47 - h, 3, h, INK);
-      r(c, wx + px, 45 - h, 3, 2, INK);
+      r(c, wx + px, 47 - h, 3, h, P.deep);
+      r(c, wx + px, 45 - h, 3, 2, P.deep);
     }
+    r(c, wx + 2, 36, 1, 3, P.white); // glints
+    r(c, wx + 3, 35, 1, 2, P.white);
   }
-  r(c, 3, 27, 20, 7, PAL.white); // PANIC SALE
-  tiny(c, 3, 28, 'PANIC', PAL.crimson);
-  r(c, 43, 27, 20, 12, PAL.white); // NO MILK
-  tiny(c, 49, 28, 'NO', PAL.crimson);
-  tiny(c, 46, 33, 'MILK', PAL.crimson);
-  r(c, 24, 19, 18, 7, INK); // OPEN
-  tiny(c, 25, 20, 'OPEN', PAL.green);
-  r(c, 24, 28, 18, 28, INK); // doors, jammed with people
-  r(c, 25, 30, 7, 26, PAL.sky);
-  r(c, 34, 30, 7, 26, PAL.sky);
-  for (const px of [26, 29, 35, 38]) (r(c, px, 42, 3, 14, INK), r(c, px, 39, 3, 3, INK));
+  box(c, 3, 27, 20, 7, P.lemon, P.white, P.gold); // PANIC SALE
+  tiny(c, 3, 28, 'PANIC', P.red);
+  box(c, 43, 27, 20, 12, P.white, P.white, P.mist); // NO MILK
+  tiny(c, 49, 28, 'NO', P.red);
+  tiny(c, 46, 33, 'MILK', P.blue);
+  box(c, 24, 19, 18, 7, P.green, P.lime, P.pine); // OPEN
+  tiny(c, 25, 20, 'OPEN', P.white);
+  box(c, 24, 28, 18, 28, P.white, P.white, P.mist); // doors, jammed with people
+  r(c, 25, 30, 7, 26, P.ice);
+  r(c, 34, 30, 7, 26, P.ice);
+  for (const px of [26, 29, 35, 38]) (r(c, px, 42, 3, 14, P.deep), r(c, px, 39, 3, 3, P.deep));
+  r(c, 0, 54, 66, 2, P.steel);
+}
+
+function sun(c: Ctx): void {
+  // 24 x 24 a big happy sun in sunglasses. It is 36 degrees and sunny.
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    for (let d = 9; d < 12; d++) r(c, Math.round(12 + Math.cos(a) * d - 0.5), Math.round(12 + Math.sin(a) * d - 0.5), 1, 1, P.amber);
+  }
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+    const d = Math.hypot(x - 11.5, y - 11.5);
+    if (d < 7.5) r(c, x, y, 1, 1, d < 5.5 && x + y < 22 ? P.lemon : P.gold);
+  }
+  r(c, 6, 9, 5, 3, P.ink); // shades
+  r(c, 13, 9, 5, 3, P.ink);
+  r(c, 11, 9, 2, 1, P.ink);
+  r(c, 7, 10, 1, 1, P.white);
+  r(c, 14, 10, 1, 1, P.white);
+  r(c, 9, 15, 6, 1, P.brown); // grin
+  r(c, 8, 14, 1, 1, P.brown);
+  r(c, 15, 14, 1, 1, P.brown);
 }
 
 function flame(c: Ctx, f: number): void {
   // 8 x 12
-  r(c, 1, 6, 6, 6, '#ef7d57');
-  r(c, 2, f ? 2 : 3, 4, 6, '#ef7d57');
-  r(c, 3, f ? 0 : 1, 2, 4, '#ffcd75');
-  r(c, 0, 11, 8, 1, '#333c57');
+  r(c, 1, 6, 6, 6, P.orange);
+  r(c, 2, f ? 2 : 3, 4, 6, P.amber);
+  r(c, 3, f ? 0 : 1, 2, 4, P.lemon);
+  r(c, 0, 11, 8, 1, P.slate);
 }
 
 function flake(c: Ctx): void {
-  r(c, 1, 0, 1, 3, '#f4f4f4');
-  r(c, 0, 1, 3, 1, '#f4f4f4');
+  r(c, 1, 0, 1, 3, P.white);
+  r(c, 0, 1, 3, 1, P.white);
 }
 
 function bigFlake(c: Ctx): void {
   // 15 x 15 for the forecast map
-  const col = '#f4f4f4';
+  const col = P.white;
   r(c, 7, 0, 1, 15, col);
   r(c, 0, 7, 15, 1, col);
   for (let i = 0; i < 15; i++) r(c, i, i, 1, 1, col);
   for (let i = 0; i < 15; i++) r(c, 14 - i, i, 1, 1, col);
+  r(c, 6, 6, 3, 3, P.ice);
 }
 
 export function bakeAll(scene: Phaser.Scene): void {
@@ -570,14 +638,13 @@ export function bakeAll(scene: Phaser.Scene): void {
   bake(scene, 'player-back', 24, 30, playerBack);
   bake(scene, 'church-lady', 28, 40, churchLady);
   bake(scene, 'cart-rammer', 28, 40, cartRammer);
-  bake(scene, 'hand-lady', 40, 10, (c) => hand(c, '#5d275d', '#f4f4f4', '#b13e53'));
-  bake(scene, 'hand-rammer', 40, 10, (c) => hand(c, '#333c57', '#333c57', '#ef7d57'));
-  bake(scene, 'shelf', 262, 164, (c) => shelf(c, 262, 164));
+  bake(scene, 'hand-lady', 40, 10, (c) => hand(c, P.violet, P.plum, P.white));
+  bake(scene, 'hand-rammer', 40, 10, (c) => hand(c, P.pine, P.shadow, P.green));
   bake(scene, 'cart-front', 34, 26, cartFront);
   bake(scene, 'warn', 16, 16, warn);
   bake(scene, 'cart-me', 20, 34, cartMe);
-  bake(scene, 'cart-them', 20, 34, (c) => cartThem(c, PAL.blue, PAL.ink));
-  bake(scene, 'cart-them2', 20, 34, (c) => cartThem(c, PAL.green, PAL.gold));
+  bake(scene, 'cart-them', 20, 34, (c) => cartThem(c, P.sky, P.ice, P.blue, P.ink));
+  bake(scene, 'cart-them2', 20, 34, (c) => cartThem(c, P.pink, P.rose, P.crimson, P.gold));
   bake(scene, 'grandma', 26, 36, grandma);
   bake(scene, 'puddle', 28, 20, puddle);
   bake(scene, 'coupon', 18, 11, coupon);
@@ -589,26 +656,27 @@ export function bakeAll(scene: Phaser.Scene): void {
   bake(scene, 'lot-cart', 14, 10, lotCart);
   bake(scene, 'weatherman', 40, 44, weatherman);
   bake(scene, 'tv', 240, 200, (c) => tvFrame(c, 240, 200));
-  bake(scene, 'car-me', 24, 12, (c) => car(c, PAL.blue));
-  bake(scene, 'car-a', 24, 12, (c) => car(c, PAL.orange));
-  bake(scene, 'car-b', 24, 12, (c) => car(c, PAL.green));
-  bake(scene, 'car-c', 24, 12, (c) => car(c, PAL.gold));
-  bake(scene, 'car-d', 24, 12, (c) => car(c, PAL.steel));
-  bake(scene, 'car-e', 24, 12, (c) => car(c, PAL.white));
-  bake(scene, 'run0', 10, 16, (c) => runner(c, 0, '#ef7d57'));
-  bake(scene, 'run1', 10, 16, (c) => runner(c, 1, '#ef7d57'));
-  bake(scene, 'runB0', 10, 16, (c) => runner(c, 0, '#ffcd75'));
-  bake(scene, 'runB1', 10, 16, (c) => runner(c, 1, '#ffcd75'));
-  bake(scene, 'me0', 10, 16, (c) => runner(c, 0, '#b13e53'));
-  bake(scene, 'me1', 10, 16, (c) => runner(c, 1, '#b13e53'));
+  bake(scene, 'car-me', 24, 12, (c) => car(c, P.red, P.rose, P.crimson));
+  bake(scene, 'car-a', 24, 12, (c) => car(c, P.orange, P.amber, P.rust));
+  bake(scene, 'car-b', 24, 12, (c) => car(c, P.green, P.lime, P.pine));
+  bake(scene, 'car-c', 24, 12, (c) => car(c, P.gold, P.lemon, P.amber));
+  bake(scene, 'car-d', 24, 12, (c) => car(c, P.violet, P.lilac, P.plum));
+  bake(scene, 'car-e', 24, 12, (c) => car(c, P.white, P.white, P.mist));
+  bake(scene, 'run0', 10, 16, (c) => runner(c, 0, P.orange, P.rust));
+  bake(scene, 'run1', 10, 16, (c) => runner(c, 1, P.orange, P.rust));
+  bake(scene, 'runB0', 10, 16, (c) => runner(c, 0, P.pink, P.crimson));
+  bake(scene, 'runB1', 10, 16, (c) => runner(c, 1, P.pink, P.crimson));
+  bake(scene, 'me0', 10, 16, (c) => runner(c, 0, P.red, P.crimson));
+  bake(scene, 'me1', 10, 16, (c) => runner(c, 1, P.red, P.crimson));
   bake(scene, 'store', 66, 56, store);
+  bake(scene, 'sun', 24, 24, sun);
   bake(scene, 'flame0', 8, 12, (c) => flame(c, 0));
   bake(scene, 'flame1', 8, 12, (c) => flame(c, 1));
   bake(scene, 'flake', 3, 3, flake);
   bake(scene, 'bigflake', 15, 15, bigFlake);
-  bake(scene, 'nightsky', 135, 150, (c) => nightSky(c, 135, 150));
-  bake(scene, 'nightsky-tall', 135, 240, (c) => nightSky(c, 135, 240));
-  bake(scene, 'px', 1, 1, (c) => r(c, 0, 0, 1, 1, '#f4f4f4'));
+  bake(scene, 'sky', 135, 150, (c) => daySky(c, 135, 150));
+  bake(scene, 'sky-tall', 135, 240, (c) => daySky(c, 135, 240));
+  bake(scene, 'px', 1, 1, (c) => r(c, 0, 0, 1, 1, P.white));
 
   const a = scene.anims;
   const two = (key: string, k0: string, k1: string, fps: number): void => {

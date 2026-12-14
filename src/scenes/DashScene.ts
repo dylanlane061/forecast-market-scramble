@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
+import { hex, PAL } from '../art/palette';
 import { C, H, TOUCH, W } from '../config';
 import { sfx } from '../systems/audio';
 import { Gesture } from '../systems/gesture';
 import { Hud } from '../systems/hud';
 import { CANT_RAM_GRANDMA, GRANDMA, line, PA } from '../systems/lines';
 import { run } from '../systems/run';
-import { pop, say, txt } from '../systems/text';
+import { pop, say, title, txt } from '../systems/text';
 
 type Kind = 'cart' | 'grandma' | 'puddle' | 'coupon' | 'snack';
 interface Ob {
@@ -103,7 +104,8 @@ export class DashScene extends Phaser.Scene {
     this.hud = new Hud(this);
     this.distText = txt(this, W / 2, 40, '', 8, C.text, { align: 'center' }).setDepth(801);
     this.counts = txt(this, W / 2, H - 16, '', 8, C.text, { align: 'center' }).setDepth(801);
-    this.add.rectangle(0, H - 22, W, 22, 0x1a1c2c, 0.85).setOrigin(0).setDepth(800);
+    this.add.rectangle(0, H - 24, W, 24, hex(PAL.ink)).setOrigin(0).setDepth(800);
+    this.add.rectangle(0, H - 22, W, 22, hex(PAL.teal)).setOrigin(0).setDepth(800);
 
     new Gesture(this, {
       onDown: (x, y) => this.tryRamAt(x, y),
@@ -331,13 +333,13 @@ export class DashScene extends Phaser.Scene {
     this.signIn = 5.5;
     const [a, b] = SIGNS[(this.leg * 3 + this.signIdx++) % SIGNS.length];
     const c = this.add.container(W / 2, -24).setDepth(45);
-    const chainL = this.add.rectangle(-60, -18, 2, 12, 0x566c86);
-    const chainR = this.add.rectangle(60, -18, 2, 12, 0x566c86);
-    const plate = this.add.rectangle(0, 0, 150, 30, 0x29366f).setStrokeStyle(2, 0xf4f4f4);
-    const t1 = txt(this, 0, -11, a, 8, C.gold, { align: 'center', stroke: false });
+    const chainL = this.add.rectangle(-60, -18, 2, 12, hex(PAL.slate));
+    const chainR = this.add.rectangle(60, -18, 2, 12, hex(PAL.slate));
+    const plate = this.add.rectangle(0, 0, 150, 30, hex(PAL.blue)).setStrokeStyle(2, hex(PAL.ink));
+    const shine = this.add.rectangle(0, -12, 144, 2, hex(PAL.sky));
+    const t1 = txt(this, 0, -10, a, 8, PAL.lemon, { align: 'center', stroke: false });
     const t2 = txt(this, 0, 1, b, 8, C.text, { align: 'center', stroke: false });
-    c.add([chainL, chainR, plate, t1, t2]);
-    c.setAlpha(0.92);
+    c.add([chainL, chainR, plate, shine, t1, t2]);
     this.signs.push(c);
   }
 
@@ -345,7 +347,7 @@ export class DashScene extends Phaser.Scene {
     this.finished = true;
     const leg = LEGS[this.leg];
     const sign = this.add.container(W / 2, -60).setDepth(700);
-    const plate = this.add.rectangle(0, 0, 200, 56, 0x3b5dc9).setStrokeStyle(3, 0xf4f4f4);
+    const plate = this.add.rectangle(0, 0, 200, 56, hex(PAL.red)).setStrokeStyle(3, hex(PAL.ink));
     const t = txt(this, 0, -16, leg.sign, 8, C.text, { align: 'center' });
     sign.add([plate, t]);
     this.tweens.add({
@@ -355,7 +357,7 @@ export class DashScene extends Phaser.Scene {
       ease: 'Back.Out',
       onComplete: () => {
         sfx.win();
-        const go = txt(this, W / 2, 230, leg.next === 'milk' ? 'MILK STATION!' : 'BREAD STATION!', 16, C.gold, { align: 'center' }).setDepth(900);
+        const go = title(this, W / 2, 222, leg.next === 'milk' ? 'MILK STATION!' : 'BREAD STATION!', 32, C.gold).setDepth(900);
         go.setScale(2);
         this.tweens.add({ targets: go, scale: 1, duration: 200, ease: 'Back.Out' });
         this.time.delayedCall(900, () => {

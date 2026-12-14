@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { hex, PAL } from '../art/palette';
 import { C, W } from '../config';
 import { TICKER } from './lines';
 import { run, temperature } from './run';
@@ -16,29 +17,31 @@ export class Hud {
 
   constructor(private scene: Phaser.Scene) {
     const d = 800;
-    scene.add.rectangle(0, 0, W, 34, 0x1a1c2c, 0.92).setOrigin(0).setDepth(d);
-    this.band = scene.add.rectangle(0, 0, W, 12, 0xb13e53).setOrigin(0).setDepth(d);
-    this.ticker = txt(scene, W, 2, TICKER, 8, C.gold, { stroke: false }).setDepth(d + 1);
-    this.ticker2 = txt(scene, W, 2, TICKER, 8, C.gold, { stroke: false }).setDepth(d + 1);
+    scene.add.rectangle(0, 0, W, 36, hex(PAL.ink)).setOrigin(0).setDepth(d);
+    scene.add.rectangle(0, 0, W, 34, hex(PAL.teal)).setOrigin(0).setDepth(d);
+    scene.add.rectangle(0, 13, W, 2, hex(PAL.mint)).setOrigin(0).setDepth(d);
+    this.band = scene.add.rectangle(0, 0, W, 13, hex(PAL.red)).setOrigin(0).setDepth(d);
+    this.ticker = txt(scene, W, 3, TICKER, 8, PAL.lemon, { stroke: false }).setDepth(d + 1);
+    this.ticker2 = txt(scene, W, 3, TICKER, 8, PAL.lemon, { stroke: false }).setDepth(d + 1);
     this.ticker2.x = this.ticker.x + this.ticker.width;
-    this.clock = txt(scene, 4, 17, '', 8, C.text).setDepth(d + 1);
-    this.temp = txt(scene, W - 4, 17, '', 8, C.blue, { align: 'right' }).setDepth(d + 1);
-    this.score = txt(scene, W / 2 + 18, 17, '', 8, C.gold, { align: 'center' }).setDepth(d + 1);
+    this.clock = txt(scene, 4, 19, '', 8, C.text).setDepth(d + 1);
+    this.temp = txt(scene, W - 4, 19, '', 8, PAL.ice, { align: 'right' }).setDepth(d + 1);
+    this.score = txt(scene, W / 2 + 18, 19, '', 8, C.gold, { align: 'center' }).setDepth(d + 1);
     this.update(0);
   }
 
   /** Breaking news takes over the ticker for a few seconds. */
   breakingNews(s: string): void {
     this.breaking?.destroy();
-    this.band.setFillStyle(0xffcd75);
+    this.band.setFillStyle(hex(PAL.gold));
     this.ticker.setVisible(false);
     this.ticker2.setVisible(false);
-    const b = txt(this.scene, W / 2, 2, s, 8, '#b13e53', { align: 'center', stroke: false }).setDepth(802);
+    const b = txt(this.scene, W / 2, 3, s, 8, PAL.crimson, { align: 'center', stroke: false }).setDepth(802);
     this.breaking = b;
     this.scene.tweens.add({ targets: b, alpha: 0.2, yoyo: true, repeat: 7, duration: 180 });
     this.scene.time.delayedCall(4000, () => {
       b.destroy();
-      this.band.setFillStyle(0xb13e53);
+      this.band.setFillStyle(hex(PAL.red));
       this.ticker.setVisible(true);
       this.ticker2.setVisible(true);
     });

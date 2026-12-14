@@ -2,7 +2,7 @@
 
 A quarter inch of snow is coming. The town has lost its mind. Get 10 gallons of milk and 10 loaves of bread before it hits.
 
-A comedic phone-first mini game built with Phaser 4, Vite and TypeScript. All pixel art is drawn in code, in the NES treatment from Sky Sanctuary Guardian's `nes-variant`: one 12-colour palette (`src/art/palette.ts`), a 1-pixel ink outline on every sprite, Bayer-dithered skies and floors, and a CRT scanline overlay. Things that must read at a glance carry labels in a tiny 3x5 pixel font drawn into the sprite itself (MILK on the jug, BREAD on the bag, NO MILK in the store window).
+A comedic phone-first mini game built with Phaser 4, Vite and TypeScript. The look is a bright, sunny kids' mobile game wrapped round a satire of pre-storm panic buying. All pixel art is drawn in code with a Resurrect 64 palette subset by Kerrie Lake (`src/art/palette.ts`): two-to-three-tone shading, a warm plum-black outline on every sprite, peach store floors, a teal storefront. Big titles use Pixelify Sans (bold); small text uses Press Start 2P. Both are SIL Open Font License fonts loaded from Google Fonts. Things that must read at a glance carry labels in a tiny 3x5 pixel font drawn into the sprite itself (MILK on the carton, BREAD on the loaf, NO MILK in the store window).
 
 ## Level 1: Quarter inch
 

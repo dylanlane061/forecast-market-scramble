@@ -12,7 +12,11 @@ import { run } from './systems/run';
 
 async function start(): Promise<void> {
   try {
-    await document.fonts.load('8px "Press Start 2P"');
+    // Both fonts, but never wait more than 3 s: the game falls back to monospace if one is slow.
+    await Promise.race([
+      Promise.all([document.fonts.load('8px "Press Start 2P"'), document.fonts.load('bold 32px "Pixelify Sans"')]),
+      new Promise((res) => setTimeout(res, 3000)),
+    ]);
   } catch {
     /* falls back to monospace */
   }
@@ -21,7 +25,7 @@ async function start(): Promise<void> {
     parent: 'game',
     width: W,
     height: H,
-    backgroundColor: '#1a1c2c',
+    backgroundColor: '#8fd3ff',
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
@@ -29,24 +33,8 @@ async function start(): Promise<void> {
     audio: { noAudio: true },
     scene: [BootScene, TitleScene, IntroScene, DashScene, ShelfScene, VerdictScene],
   });
-  // CRT overlay from the nes-variant: one scanline per art pixel row (sprites are drawn at 2x), plus a vignette.
-  const crt = document.createElement('div');
-  crt.id = 'crt';
-  crt.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(crt);
-  const placeCrt = (): void => {
-    const r = game.canvas?.getBoundingClientRect();
-    if (!r) return;
-    Object.assign(crt.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
-    crt.style.setProperty('--u', `${r.height / (H / 2)}px`);
-  };
-  game.scale.on('resize', placeCrt);
-  game.events.once('ready', placeCrt);
   const refit = (): void => {
-    for (const ms of [0, 150, 400]) setTimeout(() => {
-      game.scale.refresh();
-      placeCrt();
-    }, ms);
+    for (const ms of [0, 150, 400]) setTimeout(() => game.scale.refresh(), ms);
   };
   window.addEventListener('resize', refit);
   window.addEventListener('orientationchange', refit);

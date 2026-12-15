@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
-import { BAYER4, hex, PAL } from '../art/palette';
+import { hex, PAL } from '../art/palette';
+import { SET_COLS, SET_LIPS } from '../art/sprites';
 import { C, H, LEVEL1, TOUCH, W } from '../config';
 import { sfx } from '../systems/audio';
 import { Gesture } from '../systems/gesture';
 import { Hud, HUD_H } from '../systems/hud';
 import { BOUNCE, CART_RAMMER, CHURCH_LADY, DROPPED, GRAB, line, LOSER_WAILS, PA, STOLE_FROM_CART, SWAT } from '../systems/lines';
 import { run } from '../systems/run';
-import { panel, pop, say, txt } from '../systems/text';
+import { pop, say, txt } from '../systems/text';
 
 type Item = 'milk' | 'bread';
 type Side = -1 | 1;
@@ -45,15 +46,19 @@ interface Raid {
   flash: Phaser.Time.TimerEvent;
 }
 
-const COLS = [46, 104, 166, 224];
-const ROWS = [128, 206, 284];
-/** The case runs from under the hanging sign down to the floor. */
-const CASE_TOP = 96;
-const CASE_BOTTOM = 316;
-const ME_X = W / 2 + 26;
-const ME_Y = 420;
-const CART_X = 52;
-const CART_Y = 410;
+/** Slots line up with the shelves and price tags painted into the backdrop (shown at 2x). */
+const COLS = SET_COLS.map((x) => x * 2);
+/** Each item stands on its shelf: half its height (at 2x) above the shelf's lip. */
+const STAND = { milk: 28, bread: 18 } as const;
+/** You, in first person: your arms come up from the bottom of the screen to your cart's handle. */
+const ME_X = W / 2;
+const ME_Y = 460;
+const CART_X = W / 2;
+const CART_Y = 430;
+/** Where your arms sit, relative to you: down on the handle, or up holding something. */
+const ARM_X = 70;
+const ARM_DOWN = 18;
+const ARM_UP = -24;
 
 /** How each station plays. The bread aisle is the angrier one. */
 const STATIONS = {
@@ -97,7 +102,8 @@ export class ShelfScene extends Phaser.Scene {
   private bump: Bump | null = null;
   private raid: Raid | null = null;
   private tug: { hand: StealHand; v: number; ui: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Rectangle; face: Phaser.GameObjects.Image } | null = null;
-  private me!: Phaser.GameObjects.Image;
+  private me!: Phaser.GameObjects.Container;
+  private armSprites: Phaser.GameObjects.Image[] = [];
   private cart!: Phaser.GameObjects.Image;
   private cartText!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
@@ -120,6 +126,7 @@ export class ShelfScene extends Phaser.Scene {
     run.stage = this.item === 'milk' ? 1 : 3;
     this.slots = [];
     this.arms = [];
+    this.armSprites = [];
     this.hands = [];
     this.bump = null;
     this.raid = null;
@@ -151,13 +158,15 @@ export class ShelfScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.fadeIn(200);
     this.drawSet();
-    for (const y of ROWS) for (const x of COLS) this.slots.push({ x, y, spr: null, hand: null });
+    for (const lip of SET_LIPS) for (const x of COLS) this.slots.push({ x, y: lip * 2 - STAND[this.item], spr: null, hand: null });
     const start = Phaser.Utils.Array.Shuffle(this.slots.slice()).slice(0, this.st.startStock);
     for (const s of start) this.stock(s, false);
 
-    this.cart = this.add.image(CART_X, CART_Y, 'cart-front').setScale(2).setDepth(60);
-    this.cartText = txt(this, CART_X, CART_Y - 74, '', 16, C.gold, { align: 'center' }).setDepth(61);
-    this.me = this.add.image(ME_X, ME_Y, 'player-back').setScale(2).setDepth(70);
+    this.cart = this.add.image(CART_X, CART_Y, 'cart-big').setScale(2).setDepth(60);
+    this.cartText = txt(this, CART_X, 350, '', 16, C.gold, { align: 'center' }).setDepth(61);
+    // Your arms, gripping the cart handle, as in the concept art.
+    this.armSprites = [-1, 1].map((d) => this.add.image(d * ARM_X, ARM_DOWN, 'arm').setScale(2).setFlipX(d > 0));
+    this.me = this.add.container(ME_X, ME_Y, this.armSprites).setDepth(70);
     this.hud = new Hud(this);
     this.hint = txt(this, W / 2, H - 14, '', 8, C.dim, { align: 'center' }).setDepth(801);
     this.setHint();
@@ -196,52 +205,24 @@ export class ShelfScene extends Phaser.Scene {
       intro.destroy();
       this.tweens.add({ targets: rival, x: W + 40, duration: 250, onComplete: () => rival.destroy() });
       this.started = true;
-      const pa = txt(this, W / 2, CASE_BOTTOM + 6, `PA: "${line(PA)}"`, 8, C.blue, { align: 'center', wrap: 250 }).setDepth(801);
+      const pa = txt(this, W / 2, 98, `PA: "${line(PA)}"`, 8, C.blue, { align: 'center', wrap: 250 }).setDepth(801);
       this.time.delayedCall(3500, () => pa.destroy());
     });
   }
 
   private drawSet(): void {
-    const milk = this.item === 'milk';
-    // The case: a white refrigerated dairy case for milk, as in the concept art, or a wooden
-    // bread rack. Top, side, back and shelf colours for each.
-    const k = milk
-      ? { frame: PAL.white, shade: PAL.mist, edge: PAL.steel, back: PAL.mist, glow: PAL.ice, lip: PAL.white, under: PAL.steel }
-      : { frame: PAL.tan, shade: PAL.rust, edge: PAL.brown, back: PAL.peach, glow: PAL.butter, lip: PAL.butter, under: PAL.rust };
-    const g = this.add.graphics();
-    g.fillStyle(hex(PAL.peach), 1).fillRect(0, 0, W, H); // warm peach store wall
-    g.fillStyle(hex(PAL.skin), 1);
-    for (let x = 0; x < W; x += 32) g.fillRect(x, HUD_H, 2, CASE_TOP - HUD_H);
-    g.fillStyle(hex(PAL.ink), 1).fillRoundedRect(2, CASE_TOP, W - 4, CASE_BOTTOM - CASE_TOP, 7);
-    g.fillStyle(hex(k.frame), 1).fillRoundedRect(4, CASE_TOP + 2, W - 8, CASE_BOTTOM - CASE_TOP - 4, 6);
-    g.fillStyle(hex(k.shade), 1).fillRect(W - 10, CASE_TOP + 6, 4, CASE_BOTTOM - CASE_TOP - 12); // shaded right side
-    g.fillStyle(hex(k.edge), 1).fillRect(10, CASE_TOP + 5, W - 20, 1);
-    // The back panel, lit from the top like the inside of a cooler.
-    g.fillStyle(hex(k.back), 1).fillRect(10, CASE_TOP + 6, W - 20, CASE_BOTTOM - CASE_TOP - 14);
-    g.fillStyle(hex(k.glow), 1);
-    for (let y = 0; y < 12; y++) for (let x = 0; x < W - 20; x++) if (BAYER4[((y & 3) << 2) | (x & 3)] < 1 - y / 12) g.fillRect(10 + x, CASE_TOP + 6 + y, 1, 1);
-    if (milk) {
-      // Upright dividers between the doors of the case.
-      g.fillStyle(hex(PAL.steel), 1);
-      for (const x of [75, 135, 195]) g.fillRect(x - 1, CASE_TOP + 6, 2, CASE_BOTTOM - CASE_TOP - 14);
-    } else {
-      g.fillStyle(hex(PAL.butter), 1); // wood grain on the back boards
-      for (let y = CASE_TOP + 22; y < CASE_BOTTOM - 10; y += 12) g.fillRect(12, y, W - 24, 1);
-    }
-    for (const y of ROWS) {
-      g.fillStyle(hex(k.lip), 1).fillRect(6, y + 20, W - 12, 4); // shelf lip
-      g.fillStyle(hex(k.under), 1).fillRect(6, y + 24, W - 12, 4);
-      g.fillStyle(hex(PAL.ink), 1).fillRect(6, y + 28, W - 12, 2);
-      for (const x of COLS) (g.fillStyle(hex(PAL.red), 1).fillRect(x - 8, y + 26, 16, 5), g.fillStyle(hex(PAL.white), 1).fillRect(x - 6, y + 28, 6, 1));
-    }
-    // Floor
-    this.add.tileSprite(0, CASE_BOTTOM, W, H - CASE_BOTTOM, 'floor').setOrigin(0).setTileScale(2);
-    // The hanging sign, cream with dark letters, like the concept's DAIRY sign.
-    panel(this, 36, HUD_H + 3, W - 72, 21, hex(PAL.white));
-    txt(this, W / 2, HUD_H + 6, this.st.sign, 8, PAL.brown, { align: 'center', stroke: false });
+    // The backdrop is one painted-in-code picture (sprites.ts): tiled wall, shelving either side,
+    // the white dairy cooler (or the wooden bread rack) with its shelves and price tags, and the
+    // checkerboard floor. The hanging sign's words go on its plate.
+    this.add.image(0, 0, this.item === 'milk' ? 'shelf-set-milk' : 'shelf-set-bread').setOrigin(0).setScale(2);
+    txt(this, W / 2, HUD_H + 5, this.st.sign, 8, PAL.navy, { align: 'center', stroke: false });
     txt(this, W / 2, HUD_H + 15, this.st.sub, 8, PAL.ink, { align: 'center', stroke: false });
   }
 
+  /** Raise an arm for each thing you're holding; the rest stay on the handle. */
+  private poseArms(): void {
+    this.armSprites.forEach((a, i) => this.tweens.add({ targets: a, y: this.arms.length > i ? ARM_UP : ARM_DOWN, duration: 140, ease: 'Quad.Out' }));
+  }
 
   private setHint(): void {
     const full = this.arms.length >= 2;
@@ -251,13 +232,18 @@ export class ShelfScene extends Phaser.Scene {
 
   private refreshCart(): void {
     const name = this.item === 'milk' ? 'MILK' : 'BREAD';
-    this.cartText.setText(`${name}\n${this.count}/${this.quota}`);
-    // Show the haul piling up in the cart, behind its wires: up to six, then it's just full.
-    const want = Math.min(6, this.count);
+    this.cartText.setText(`${name} ${this.count}/${this.quota}`);
+    // Show the haul piling up in the cart, behind its wires: a back row, then a front row.
+    const want = Math.min(8, this.count);
     while (this.pile.length > want) this.pile.pop()!.destroy();
     while (this.pile.length < want) {
       const i = this.pile.length;
-      const spr = this.add.image(CART_X - 20 + (i % 3) * 20, CART_Y - 6 - Math.floor(i / 3) * 14, this.item).setDepth(59).setAngle(i % 2 ? 8 : -8);
+      const front = i >= 4;
+      const spr = this.add
+        .image(CART_X - 66 + (i % 4) * 44 + (front ? 10 : 0), CART_Y - (front ? 20 : 38), this.item)
+        .setScale(1.6)
+        .setDepth(front ? 59 : 58)
+        .setAngle(i % 2 ? 8 : -8);
       this.pile.push(spr);
     }
   }
@@ -290,7 +276,7 @@ export class ShelfScene extends Phaser.Scene {
     }
     // Swat the cart thief first: it's the most urgent thing on screen.
     // A big target: anywhere round the cart or the hand counts, so a quick thumb lands it.
-    if (this.raid && !this.raid.done && x < CART_X + 72 && y > CART_Y - 90) {
+    if (this.raid && !this.raid.done && x < CART_X && y > CART_Y - 100) {
       this.swatRaid();
       return true;
     }
@@ -319,7 +305,7 @@ export class ShelfScene extends Phaser.Scene {
         return;
       }
     }
-    if (Math.abs(x - CART_X) < 44 && Math.abs(y - CART_Y) < 44) this.toss();
+    if (Math.abs(x - CART_X) < 100 && Math.abs(y - CART_Y) < 50) this.toss();
   }
 
   private tapSlot(s: Slot): void {
@@ -357,8 +343,10 @@ export class ShelfScene extends Phaser.Scene {
   private toArms(spr: Phaser.GameObjects.Image): void {
     const i = this.arms.length;
     this.arms.push(spr);
-    spr.setDepth(75);
-    this.tweens.add({ targets: spr, x: ME_X - 14 + i * 28, y: ME_Y - 44, scale: 1.4, angle: i ? 10 : -10, duration: 160, ease: 'Quad.Out' });
+    // Held up in your hand, just behind your fingers.
+    spr.setDepth(69);
+    this.tweens.add({ targets: spr, x: ME_X + (i ? 58 : -58), y: ME_Y - 66, scale: 1.8, angle: i ? 10 : -10, duration: 160, ease: 'Quad.Out' });
+    this.poseArms();
     this.setHint();
   }
 
@@ -367,9 +355,10 @@ export class ShelfScene extends Phaser.Scene {
     sfx.toss();
     const n = this.arms.length;
     for (const [i, spr] of this.arms.entries()) {
-      this.tweens.add({ targets: spr, x: CART_X + (i ? 8 : -8), y: CART_Y - 8, scale: 1, angle: 180, duration: 260, delay: i * 70, ease: 'Quad.In', onComplete: () => spr.destroy() });
+      this.tweens.add({ targets: spr, x: CART_X + (i ? 24 : -24), y: CART_Y - 30, scale: 1.6, angle: 180, duration: 260, delay: i * 70, ease: 'Quad.In', onComplete: () => spr.destroy() });
     }
     this.arms = [];
+    this.poseArms();
     this.time.delayedCall(300, () => {
       this.count += n;
       run.score += 100 * n;
@@ -574,6 +563,7 @@ export class ShelfScene extends Phaser.Scene {
         });
       }
       this.arms = [];
+      this.poseArms();
       this.setHint();
     } else pop(this, this.me.x, ME_Y - 80, 'OOF!', C.red, 16);
   }
@@ -581,23 +571,24 @@ export class ShelfScene extends Phaser.Scene {
   /** A hand creeps toward your cart, backs off, then lunges. The cart flashes and a "!" goes up. Swat it. */
   private sendRaid(): void {
     const [creep, back, wait, lunge] = this.st.raid;
-    const spr = this.add.image(CART_X + 6, H + 50, this.st.hand).setScale(2).setDepth(62).setAngle(-90).setOrigin(1, 0.5);
+    // It comes in from the left, low, the way Grandma's hand reaches for your cart in the concept art.
+    const spr = this.add.image(-10, CART_Y - 22, this.st.hand).setScale(2).setDepth(62).setOrigin(1, 0.5);
     const chain = this.tweens.chain({
       targets: spr,
       tweens: [
-        { y: CART_Y + 40, duration: creep, ease: 'Sine.Out' },
-        { y: CART_Y + 64, duration: back, ease: 'Sine.InOut' },
-        { y: CART_Y + 64, duration: wait },
-        { y: CART_Y + 2, duration: lunge, ease: 'Quad.In' },
+        { x: CART_X - 70, duration: creep, ease: 'Sine.Out' },
+        { x: CART_X - 100, duration: back, ease: 'Sine.InOut' },
+        { x: CART_X - 100, duration: wait },
+        { x: CART_X - 30, duration: lunge, ease: 'Quad.In' },
       ],
       onComplete: () => this.raidLands(),
     });
     // Telegraph it: a warning sign over the cart, the cart flashing red, and plain words.
-    const sign = this.add.image(CART_X + 52, CART_Y - 36, 'warn').setScale(2).setDepth(90);
+    const sign = this.add.image(CART_X - 80, CART_Y - 64, 'warn').setScale(2).setDepth(90);
     this.tweens.add({ targets: sign, scale: 2.6, yoyo: true, repeat: -1, duration: 150 });
     const first = run.swats === 0 && !this.warnedRaid;
     this.warnedRaid = true;
-    const label = txt(this, CART_X + 56, CART_Y - 104, TOUCH ? 'TAP THE\nHAND!' : 'CLICK THE\nHAND!', first ? 16 : 8, C.red, { align: 'center' }).setDepth(91);
+    const label = txt(this, 70, 300, TOUCH ? 'TAP THE\nHAND!' : 'CLICK THE\nHAND!', first ? 16 : 8, C.red, { align: 'center' }).setDepth(91);
     this.tweens.add({ targets: label, alpha: 0.4, yoyo: true, repeat: -1, duration: 200 });
     let on = false;
     const flash = this.time.addEvent({ delay: 160, loop: true, callback: () => ((on = !on) ? this.cart.setTint(hex(PAL.red)) : this.cart.clearTint()) });
@@ -622,9 +613,9 @@ export class ShelfScene extends Phaser.Scene {
     run.score += 100;
     sfx.swat();
     this.cameras.main.shake(80, 0.008);
-    pop(this, r.spr.x + 30, CART_Y - 20, line(SWAT), C.green, 16);
-    say(this, CART_X + 80, CART_Y - 70, line(LOSER_WAILS), 1400);
-    this.tweens.add({ targets: r.spr, y: H + 80, angle: -90 + 40, duration: 260, onComplete: () => r.spr.destroy() });
+    pop(this, Math.max(60, r.spr.x), CART_Y - 60, line(SWAT), C.green, 16);
+    say(this, 90, CART_Y - 90, line(LOSER_WAILS), 1400);
+    this.tweens.add({ targets: r.spr, x: -120, angle: 30, duration: 260, onComplete: () => r.spr.destroy() });
     this.raid = null;
   }
 
@@ -635,16 +626,16 @@ export class ShelfScene extends Phaser.Scene {
     this.calmRaid(r);
     this.raid = null;
     if (this.count <= 0 || this.done) {
-      this.tweens.add({ targets: r.spr, y: H + 80, duration: 300, onComplete: () => r.spr.destroy() });
+      this.tweens.add({ targets: r.spr, x: -120, duration: 300, onComplete: () => r.spr.destroy() });
       return;
     }
     this.count -= 1;
     this.refreshCart();
     sfx.lose();
-    const stolen = this.add.image(r.spr.x - 6, CART_Y, this.item).setScale(1.6).setDepth(63);
-    pop(this, CART_X + 30, CART_Y - 60, 'HEY!! -1', C.red, 16);
-    say(this, CART_X + 80, CART_Y - 70, line(STOLE_FROM_CART), 1400);
-    this.tweens.add({ targets: [r.spr, stolen], y: '+=120', duration: 500, ease: 'Quad.In', onComplete: () => (r.spr.destroy(), stolen.destroy()) });
+    const stolen = this.add.image(r.spr.x + 6, CART_Y - 22, this.item).setScale(1.6).setDepth(63);
+    pop(this, CART_X, CART_Y - 60, 'HEY!! -1', C.red, 16);
+    say(this, 90, CART_Y - 90, line(STOLE_FROM_CART), 1400);
+    this.tweens.add({ targets: [r.spr, stolen], x: '-=180', duration: 500, ease: 'Quad.In', onComplete: () => (r.spr.destroy(), stolen.destroy()) });
   }
 
   /* ---------- Flow ---------- */

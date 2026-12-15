@@ -37,13 +37,16 @@ const LEGS = [
  */
 /** Overhead aisle signs that drift past on the way. The last one is where you're going. */
 const SIGNS = [
-  ['AISLE 2', 'CANNED HOPE'],
-  ['AISLE 3', 'BATTERIES (0)'],
-  ['AISLE 4', 'PANIC'],
-  ['AISLE 6', 'SHOVELS (1)'],
-  ['AISLE 7', 'CANDLES & PRAYERS'],
-  ['AISLE 8', 'TOILET PAPER (LOL)'],
+  ['2', 'CANNED HOPE'],
+  ['3', 'BATTERIES\n(0)'],
+  ['4', 'PANIC'],
+  ['6', 'SHOVELS (1)'],
+  ['7', 'CANDLES &\nPRAYERS'],
+  ['8', 'TOILET\nPAPER (LOL)'],
 ] as const;
+
+/** The shelving down each side, and where the aisle floor starts and ends. */
+const SHELF_W = 46;
 
 const GRANDMA_EXTRA = -30;
 const GRANDMA_EVERY = [5.5, 8] as const;
@@ -53,6 +56,8 @@ export class DashScene extends Phaser.Scene {
   private leg = 0;
   private lane = 1;
   private me!: Phaser.GameObjects.Image;
+  private stepIn = 0;
+  private step = 0;
   private obs: Ob[] = [];
   private floor!: Phaser.GameObjects.TileSprite;
   private shelvesL!: Phaser.GameObjects.TileSprite;
@@ -95,10 +100,11 @@ export class DashScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.fadeIn(200);
-    this.floor = this.add.tileSprite(44, 0, 182, H, 'floor').setOrigin(0).setTileScale(2);
-    // Shelving down both sides, stocked, with the white shelf edge facing the aisle.
-    this.shelvesL = this.add.tileSprite(0, 0, 44, H, 'shelf-side').setOrigin(0).setTileScale(2);
-    this.shelvesR = this.add.tileSprite(W - 44, 0, 44, H, 'shelf-side-r').setOrigin(0).setTileScale(2);
+    // The concept art's aisle: a big cream-and-salmon checkerboard between two gondolas of
+    // shelving, with cross aisles where the floor shows through.
+    this.floor = this.add.tileSprite(0, 0, W, H, 'floor').setOrigin(0).setTileScale(2);
+    this.shelvesL = this.add.tileSprite(0, 0, SHELF_W, H, 'shelf-side').setOrigin(0).setTileScale(2);
+    this.shelvesR = this.add.tileSprite(W - SHELF_W, 0, SHELF_W, H, 'shelf-side-r').setOrigin(0).setTileScale(2);
     this.me = this.add.image(LANES[1], PLAYER_Y, 'cart-me').setScale(2).setDepth(50);
     this.hud = new Hud(this);
     this.distText = txt(this, W / 2, HUD_H + 6, '', 8, C.text, { align: 'center' }).setDepth(801);
@@ -294,6 +300,13 @@ export class DashScene extends Phaser.Scene {
       if (this.signIn <= 0) this.hangSign();
     }
     this.me.setAlpha(this.stunned > 0 ? (Math.floor(this.stunned * 12) % 2 ? 0.4 : 1) : 1);
+    // Your legs walk while you push.
+    this.stepIn -= dt;
+    if (this.stepIn <= 0 && this.stunned <= 0) {
+      this.stepIn = 0.16;
+      this.step ^= 1;
+      this.me.setTexture(this.step ? 'cart-me1' : 'cart-me');
+    }
 
     const leg = LEGS[this.leg];
     const total = leg.seconds * SPEED;
@@ -318,29 +331,42 @@ export class DashScene extends Phaser.Scene {
     if (!this.finished && this.travelled >= total) this.finish();
   }
 
-  /** An overhead sign hangs across the aisle and drifts past, so the aisle reads as a store. */
+  /**
+   * Overhead signs hang off each gondola on a bar, as in the concept art: the aisle's name on a
+   * cream plate on the left, its number on a tan one on the right. They drift past as you go.
+   */
   private hangSign(): void {
     this.signIn = 5.5;
-    const [a, b] = SIGNS[(this.leg * 3 + this.signIdx++) % SIGNS.length];
-    const c = this.add.container(W / 2, -24).setDepth(45);
-    // Cream plate, dark letters, on two chains: the concept art's aisle signs.
-    const chainL = this.add.rectangle(-60, -18, 2, 12, hex(PAL.heather));
-    const chainR = this.add.rectangle(60, -18, 2, 12, hex(PAL.heather));
-    const plate = this.add.rectangle(0, 0, 150, 30, hex(PAL.white)).setStrokeStyle(2, hex(PAL.ink));
-    const shine = this.add.rectangle(0, 12, 144, 2, hex(PAL.mist));
-    const t1 = txt(this, 0, -10, a, 8, PAL.brown, { align: 'center', stroke: false });
-    const t2 = txt(this, 0, 1, b, 8, PAL.ink, { align: 'center', stroke: false });
-    c.add([chainL, chainR, plate, shine, t1, t2]);
+    const [num, name] = SIGNS[(this.leg * 3 + this.signIdx++) % SIGNS.length];
+    const c = this.add.container(0, -30).setDepth(45);
+    const lines = name.split('\n').length;
+    const h = lines > 1 ? 30 : 20;
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    // Left: a bar out from the shelving and a cream plate on two short chains.
+    parts.push(this.add.rectangle(SHELF_W - 4, -14, 100, 3, hex(PAL.steel)).setOrigin(0, 0.5).setStrokeStyle(1, hex(PAL.ink)));
+    for (const x of [60, 132]) parts.push(this.add.rectangle(x, -8, 2, 10, hex(PAL.heather)));
+    parts.push(this.add.rectangle(96, -3 + h / 2, 104, h, hex(PAL.white)).setStrokeStyle(2, hex(PAL.teal)));
+    parts.push(this.add.rectangle(96, h - 4, 100, 2, hex(PAL.mist)));
+    parts.push(txt(this, 96, 2, name, 8, PAL.navy, { align: 'center', stroke: false }));
+    // Right: the aisle number.
+    parts.push(this.add.rectangle(W - SHELF_W + 4, -14, 70, 3, hex(PAL.steel)).setOrigin(1, 0.5).setStrokeStyle(1, hex(PAL.ink)));
+    for (const x of [176, 210]) parts.push(this.add.rectangle(x, -8, 2, 10, hex(PAL.heather)));
+    parts.push(this.add.rectangle(193, 7, 58, 20, hex(PAL.butter)).setStrokeStyle(2, hex(PAL.brown)));
+    parts.push(txt(this, 193, 3, `AISLE ${num}`, 8, PAL.brown, { align: 'center', stroke: false }));
+    c.add(parts);
     this.signs.push(c);
   }
 
   private finish(): void {
     this.finished = true;
     const leg = LEGS[this.leg];
+    // The big sign for where you're going: a cream plate with a teal border on two chains.
     const sign = this.add.container(W / 2, -60).setDepth(700);
-    const plate = this.add.rectangle(0, 0, 200, 56, hex(PAL.red)).setStrokeStyle(3, hex(PAL.ink));
-    const t = txt(this, 0, -16, leg.sign, 8, C.text, { align: 'center' });
-    sign.add([plate, t]);
+    const chains = [-70, 70].map((x) => this.add.rectangle(x, -40, 2, 24, hex(PAL.heather)));
+    const plate = this.add.rectangle(0, 0, 200, 56, hex(PAL.white)).setStrokeStyle(3, hex(PAL.teal));
+    const shine = this.add.rectangle(0, 24, 194, 3, hex(PAL.mist));
+    const t = txt(this, 0, -14, leg.sign, 8, PAL.navy, { align: 'center', stroke: false });
+    sign.add([...chains, plate, shine, t]);
     this.tweens.add({
       targets: sign,
       y: 160,

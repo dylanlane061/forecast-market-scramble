@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { hex, PAL } from '../art/palette';
+import { BAYER4, hex, PAL } from '../art/palette';
 import { C, H, LEVEL1, TOUCH, W } from '../config';
 import { sfx } from '../systems/audio';
 import { Gesture } from '../systems/gesture';
-import { Hud } from '../systems/hud';
+import { Hud, HUD_H } from '../systems/hud';
 import { BOUNCE, CART_RAMMER, CHURCH_LADY, DROPPED, GRAB, line, LOSER_WAILS, PA, STOLE_FROM_CART, SWAT } from '../systems/lines';
 import { run } from '../systems/run';
 import { panel, pop, say, txt } from '../systems/text';
@@ -47,6 +47,9 @@ interface Raid {
 
 const COLS = [46, 104, 166, 224];
 const ROWS = [128, 206, 284];
+/** The case runs from under the hanging sign down to the floor. */
+const CASE_TOP = 96;
+const CASE_BOTTOM = 316;
 const ME_X = W / 2 + 26;
 const ME_Y = 420;
 const CART_X = 52;
@@ -193,35 +196,52 @@ export class ShelfScene extends Phaser.Scene {
       intro.destroy();
       this.tweens.add({ targets: rival, x: W + 40, duration: 250, onComplete: () => rival.destroy() });
       this.started = true;
-      const pa = txt(this, W / 2, 44, `PA: "${line(PA)}"`, 8, C.blue, { align: 'center', wrap: 250 }).setDepth(801);
+      const pa = txt(this, W / 2, CASE_BOTTOM + 6, `PA: "${line(PA)}"`, 8, C.blue, { align: 'center', wrap: 250 }).setDepth(801);
       this.time.delayedCall(3500, () => pa.destroy());
     });
   }
 
   private drawSet(): void {
+    const milk = this.item === 'milk';
+    // The case: a white refrigerated dairy case for milk, as in the concept art, or a wooden
+    // bread rack. Top, side, back and shelf colours for each.
+    const k = milk
+      ? { frame: PAL.white, shade: PAL.mist, edge: PAL.steel, back: PAL.mist, glow: PAL.ice, lip: PAL.white, under: PAL.steel }
+      : { frame: PAL.tan, shade: PAL.rust, edge: PAL.brown, back: PAL.peach, glow: PAL.butter, lip: PAL.butter, under: PAL.rust };
     const g = this.add.graphics();
     g.fillStyle(hex(PAL.peach), 1).fillRect(0, 0, W, H); // warm peach store wall
     g.fillStyle(hex(PAL.skin), 1);
-    for (let x = 0; x < W; x += 32) g.fillRect(x, 0, 2, 62);
-    g.fillStyle(hex(PAL.ink), 1).fillRoundedRect(2, 60, W - 4, 254, 7); // the shelving unit
-    g.fillStyle(hex(PAL.steel), 1).fillRoundedRect(4, 62, W - 8, 250, 6);
-    g.fillStyle(hex(PAL.mist), 1).fillRoundedRect(4, 62, W - 8, 4, 2);
-    g.fillStyle(hex(PAL.white), 1).fillRect(10, 68, W - 20, 238); // light back panel
-    g.fillStyle(hex(PAL.mist), 1); // pegboard holes, on the 2x pixel grid
-    for (let y = 72; y < 300; y += 8) for (let x = 14; x < W - 14; x += 8) g.fillRect(x, y, 2, 2);
+    for (let x = 0; x < W; x += 32) g.fillRect(x, HUD_H, 2, CASE_TOP - HUD_H);
+    g.fillStyle(hex(PAL.ink), 1).fillRoundedRect(2, CASE_TOP, W - 4, CASE_BOTTOM - CASE_TOP, 7);
+    g.fillStyle(hex(k.frame), 1).fillRoundedRect(4, CASE_TOP + 2, W - 8, CASE_BOTTOM - CASE_TOP - 4, 6);
+    g.fillStyle(hex(k.shade), 1).fillRect(W - 10, CASE_TOP + 6, 4, CASE_BOTTOM - CASE_TOP - 12); // shaded right side
+    g.fillStyle(hex(k.edge), 1).fillRect(10, CASE_TOP + 5, W - 20, 1);
+    // The back panel, lit from the top like the inside of a cooler.
+    g.fillStyle(hex(k.back), 1).fillRect(10, CASE_TOP + 6, W - 20, CASE_BOTTOM - CASE_TOP - 14);
+    g.fillStyle(hex(k.glow), 1);
+    for (let y = 0; y < 12; y++) for (let x = 0; x < W - 20; x++) if (BAYER4[((y & 3) << 2) | (x & 3)] < 1 - y / 12) g.fillRect(10 + x, CASE_TOP + 6 + y, 1, 1);
+    if (milk) {
+      // Upright dividers between the doors of the case.
+      g.fillStyle(hex(PAL.steel), 1);
+      for (const x of [75, 135, 195]) g.fillRect(x - 1, CASE_TOP + 6, 2, CASE_BOTTOM - CASE_TOP - 14);
+    } else {
+      g.fillStyle(hex(PAL.butter), 1); // wood grain on the back boards
+      for (let y = CASE_TOP + 22; y < CASE_BOTTOM - 10; y += 12) g.fillRect(12, y, W - 24, 1);
+    }
     for (const y of ROWS) {
-      g.fillStyle(hex(PAL.white), 1).fillRect(6, y + 20, W - 12, 4); // shelf lip
-      g.fillStyle(hex(PAL.steel), 1).fillRect(6, y + 24, W - 12, 4);
-      g.fillStyle(hex(PAL.slate), 1).fillRect(6, y + 28, W - 12, 2);
-      for (const x of COLS) (g.fillStyle(hex(PAL.red), 1).fillRect(x - 8, y + 27, 16, 5), g.fillStyle(hex(PAL.white), 1).fillRect(x - 6, y + 29, 6, 1));
+      g.fillStyle(hex(k.lip), 1).fillRect(6, y + 20, W - 12, 4); // shelf lip
+      g.fillStyle(hex(k.under), 1).fillRect(6, y + 24, W - 12, 4);
+      g.fillStyle(hex(PAL.ink), 1).fillRect(6, y + 28, W - 12, 2);
+      for (const x of COLS) (g.fillStyle(hex(PAL.red), 1).fillRect(x - 8, y + 26, 16, 5), g.fillStyle(hex(PAL.white), 1).fillRect(x - 6, y + 28, 6, 1));
     }
     // Floor
-    this.add.tileSprite(0, 312, W, H - 312, 'floor').setOrigin(0).setTileScale(2);
-    // Aisle sign
-    panel(this, 40, 36, W - 80, 24, hex(PAL.blue));
-    txt(this, W / 2, 40, this.st.sign, 8, C.text, { align: 'center', stroke: false });
-    txt(this, W / 2, 50, this.st.sub, 8, PAL.lemon, { align: 'center', stroke: false });
+    this.add.tileSprite(0, CASE_BOTTOM, W, H - CASE_BOTTOM, 'floor').setOrigin(0).setTileScale(2);
+    // The hanging sign, cream with dark letters, like the concept's DAIRY sign.
+    panel(this, 36, HUD_H + 3, W - 72, 21, hex(PAL.white));
+    txt(this, W / 2, HUD_H + 6, this.st.sign, 8, PAL.brown, { align: 'center', stroke: false });
+    txt(this, W / 2, HUD_H + 15, this.st.sub, 8, PAL.ink, { align: 'center', stroke: false });
   }
+
 
   private setHint(): void {
     const full = this.arms.length >= 2;

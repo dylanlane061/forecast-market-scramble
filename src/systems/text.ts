@@ -54,7 +54,7 @@ export function say(scene: Phaser.Scene, x: number, y: number, s: string, ms = 1
   const w = t.width + 12;
   const h = t.height + 10;
   const bx = Phaser.Math.Clamp(x, w / 2 + 3, 270 - w / 2 - 3);
-  const by = Phaser.Math.Clamp(y, h / 2 + 40, 470 - h / 2);
+  const by = Phaser.Math.Clamp(y, h / 2 + 74, 470 - h / 2); // never over the HUD and ticker
   const tx = Phaser.Math.Clamp(x, bx - w / 2 + 8, bx + w / 2 - 8);
   const g = scene.add.graphics();
   g.fillStyle(INK, 1).fillRoundedRect(bx - w / 2 - 2, by - h / 2 - 2, w + 4, h + 4, 5);

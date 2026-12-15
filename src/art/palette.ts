@@ -40,6 +40,12 @@ export const PAL = {
   skin: '#fca790',
   tan: '#e6904e',
   peach: '#fdcbb0',
+  // Four warm greys, also from Resurrect 64, so the painted concept art (asphalt, store
+  // walls, shadows) keeps its colour when it is snapped to this palette.
+  mauve: '#694f62',
+  heather: '#7f708a',
+  dusk: '#966c6c',
+  taupe: '#ab947a',
 } as const;
 
 /** Phaser wants numbers for shapes. */

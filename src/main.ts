@@ -7,6 +7,7 @@ import { IntroScene } from './scenes/IntroScene';
 import { DashScene } from './scenes/DashScene';
 import { ShelfScene } from './scenes/ShelfScene';
 import { VerdictScene } from './scenes/VerdictScene';
+import { PauseScene } from './scenes/PauseScene';
 import { unlockAudio } from './systems/audio';
 import { run } from './systems/run';
 
@@ -31,7 +32,7 @@ async function start(): Promise<void> {
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 4 },
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, IntroScene, DashScene, ShelfScene, VerdictScene],
+    scene: [BootScene, TitleScene, IntroScene, DashScene, ShelfScene, VerdictScene, PauseScene],
   });
   const refit = (): void => {
     for (const ms of [0, 150, 400]) setTimeout(() => game.scale.refresh(), ms);

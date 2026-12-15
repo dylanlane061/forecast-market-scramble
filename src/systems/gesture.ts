@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { HUD_BAR } from './hud';
 
 export type Dir = 'left' | 'right' | 'up' | 'down';
 
@@ -19,6 +20,7 @@ export class Gesture {
     },
   ) {
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (p.y < HUD_BAR) return; // the HUD bar is for reading, and for the pause button
       const claimed = h.onDown?.(p.x, p.y) ?? false;
       this.starts.set(p.id, { x: p.x, y: p.y, claimed });
     });

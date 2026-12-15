@@ -6,6 +6,13 @@ export class BootScene extends Phaser.Scene {
     super('Boot');
   }
 
+  /** The painted backgrounds: concept art snapped to the palette by tools/snap-art.py. */
+  preload(): void {
+    this.load.image('bg-title', 'art/title.png');
+    this.load.image('bg-intro-tv', 'art/intro-tv.png');
+    this.load.image('bg-intro-lot', 'art/intro-lot.png');
+  }
+
   create(): void {
     bakeAll(this);
     // ?scene=Shelf jumps straight to a part of the level, for testing.

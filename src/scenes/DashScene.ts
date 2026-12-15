@@ -3,7 +3,7 @@ import { hex, PAL } from '../art/palette';
 import { C, H, TOUCH, W } from '../config';
 import { sfx } from '../systems/audio';
 import { Gesture } from '../systems/gesture';
-import { Hud } from '../systems/hud';
+import { Hud, HUD_H } from '../systems/hud';
 import { CANT_RAM_GRANDMA, GRANDMA, line, PA } from '../systems/lines';
 import { run } from '../systems/run';
 import { pop, say, title, txt } from '../systems/text';
@@ -67,7 +67,6 @@ export class DashScene extends Phaser.Scene {
   private finished = false;
   private started = false;
   private distText!: Phaser.GameObjects.Text;
-  private counts!: Phaser.GameObjects.Text;
   private signs: Phaser.GameObjects.Container[] = [];
   private signIn = 2.5;
   private signIdx = 0;
@@ -102,10 +101,7 @@ export class DashScene extends Phaser.Scene {
     this.shelvesR = this.add.tileSprite(W - 44, 0, 44, H, 'shelf-side-r').setOrigin(0).setTileScale(2);
     this.me = this.add.image(LANES[1], PLAYER_Y, 'cart-me').setScale(2).setDepth(50);
     this.hud = new Hud(this);
-    this.distText = txt(this, W / 2, 40, '', 8, C.text, { align: 'center' }).setDepth(801);
-    this.counts = txt(this, W / 2, H - 16, '', 8, C.text, { align: 'center' }).setDepth(801);
-    this.add.rectangle(0, H - 24, W, 24, hex(PAL.ink)).setOrigin(0).setDepth(800);
-    this.add.rectangle(0, H - 22, W, 22, hex(PAL.teal)).setOrigin(0).setDepth(800);
+    this.distText = txt(this, W / 2, HUD_H + 6, '', 8, C.text, { align: 'center' }).setDepth(801);
 
     new Gesture(this, {
       onDown: (x, y) => this.tryRamAt(x, y),
@@ -133,14 +129,9 @@ export class DashScene extends Phaser.Scene {
       banner.destroy();
       hint.destroy();
       this.started = true;
-      const pa = txt(this, W / 2, 60, `PA: "${line(PA)}"`, 8, C.blue, { align: 'center', wrap: 240 }).setDepth(801);
+      const pa = txt(this, W / 2, HUD_H + 22, `PA: "${line(PA)}"`, 8, C.blue, { align: 'center', wrap: 240 }).setDepth(801);
       this.time.delayedCall(3800, () => pa.destroy());
     });
-    this.updateCounts();
-  }
-
-  private updateCounts(): void {
-    this.counts.setText(`MILK ${run.milk}/${run.milkQuota}   BREAD ${run.bread}/${run.breadQuota}`);
   }
 
   private move(d: number): void {
@@ -266,7 +257,6 @@ export class DashScene extends Phaser.Scene {
     this.tweens.add({ targets: this.me, angle: { from: -20, to: 20 }, yoyo: true, repeat: 2, duration: 80, onComplete: () => this.me.setAngle(0) });
     if (run.milk > 0 && this.leg === 1) {
       run.milk--;
-      this.updateCounts();
       pop(this, this.me.x, PLAYER_Y - 50, '-1 MILK!!', C.red, 16);
       const jug = this.add.image(this.me.x, PLAYER_Y, 'milk').setScale(2).setDepth(60);
       this.tweens.add({ targets: jug, x: jug.x + Phaser.Math.Between(-80, 80), y: PLAYER_Y - 120, angle: 720, alpha: 0, duration: 700, onComplete: () => jug.destroy() });
@@ -333,12 +323,13 @@ export class DashScene extends Phaser.Scene {
     this.signIn = 5.5;
     const [a, b] = SIGNS[(this.leg * 3 + this.signIdx++) % SIGNS.length];
     const c = this.add.container(W / 2, -24).setDepth(45);
-    const chainL = this.add.rectangle(-60, -18, 2, 12, hex(PAL.slate));
-    const chainR = this.add.rectangle(60, -18, 2, 12, hex(PAL.slate));
-    const plate = this.add.rectangle(0, 0, 150, 30, hex(PAL.blue)).setStrokeStyle(2, hex(PAL.ink));
-    const shine = this.add.rectangle(0, -12, 144, 2, hex(PAL.sky));
-    const t1 = txt(this, 0, -10, a, 8, PAL.lemon, { align: 'center', stroke: false });
-    const t2 = txt(this, 0, 1, b, 8, C.text, { align: 'center', stroke: false });
+    // Cream plate, dark letters, on two chains: the concept art's aisle signs.
+    const chainL = this.add.rectangle(-60, -18, 2, 12, hex(PAL.heather));
+    const chainR = this.add.rectangle(60, -18, 2, 12, hex(PAL.heather));
+    const plate = this.add.rectangle(0, 0, 150, 30, hex(PAL.white)).setStrokeStyle(2, hex(PAL.ink));
+    const shine = this.add.rectangle(0, 12, 144, 2, hex(PAL.mist));
+    const t1 = txt(this, 0, -10, a, 8, PAL.brown, { align: 'center', stroke: false });
+    const t2 = txt(this, 0, 1, b, 8, PAL.ink, { align: 'center', stroke: false });
     c.add([chainL, chainR, plate, shine, t1, t2]);
     this.signs.push(c);
   }

@@ -53,7 +53,7 @@ export class VerdictScene extends Phaser.Scene {
     g.fillStyle(hex(PAL.white), 1);
     for (let x = 30; x < W - 30; x += 8) g.fillTriangle(x, 322, x + 4, 328, x + 8, 322);
     const ink = PAL.ink;
-    txt(this, W / 2, 94, "BIG JIM'S SUPERMART", 8, ink, { align: 'center', stroke: false });
+    txt(this, W / 2, 94, 'FORECAST MARKET', 8, ink, { align: 'center', stroke: false });
     txt(this, W / 2, 106, 'THANK YOU FOR PANICKING', 8, PAL.slate, { align: 'center', stroke: false });
     const rows: [string, string][] = [
       [`MILK x${run.milk}`, 'GAL'],

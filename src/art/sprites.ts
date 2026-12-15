@@ -111,23 +111,26 @@ function tiny(c: Ctx, x: number, y: number, s: string, col: string): void {
 /* ---------- Items ---------- */
 
 function milk(c: Ctx): void {
-  // 18 x 22 milk carton: white gable top, blue carton, a big white MILK label.
-  r(c, 6, 0, 6, 2, P.white); // the fin
-  r(c, 9, 0, 3, 2, P.mist);
-  r(c, 4, 2, 10, 1, P.white);
-  r(c, 3, 3, 12, 1, P.white);
-  r(c, 2, 4, 14, 2, P.white);
-  r(c, 9, 2, 5, 1, P.mist); // the far slope of the roof, in shade
-  r(c, 9, 3, 6, 1, P.mist);
-  r(c, 9, 4, 7, 2, P.mist);
-  box(c, 1, 6, 16, 15, P.blue, P.sky, P.deep);
-  r(c, 1, 6, 16, 1, P.deep); // seam under the roof
-  r(c, 1, 10, 16, 7, P.white); // label
-  r(c, 1, 16, 16, 1, P.mist);
-  tiny(c, 2, 11, 'MILK', P.blue);
-  r(c, 3, 8, 2, 1, P.ice); // a splash of shine
-  r(c, 3, 18, 1, 1, P.white);
-  r(c, 5, 19, 1, 1, P.ice);
+  // 18 x 22 gallon jug, as in the concept art: milky white plastic, a blue cap, a carry
+  // handle with a hole through it, and a blue MILK label round its middle.
+  box(c, 6, 0, 5, 3, P.blue, P.sky, P.deep); // cap
+  r(c, 6, 3, 5, 1, P.mist); // neck
+  r(c, 4, 4, 11, 1, P.white); // shoulders
+  r(c, 3, 5, 13, 1, P.white);
+  box(c, 1, 6, 16, 16, P.white, P.white, P.mist); // body
+  r(c, 12, 4, 4, 7, P.mist); // the handle
+  r(c, 13, 5, 2, 4, P.steel); // and the hole through it
+  r(c, 13, 9, 3, 1, P.white);
+  r(c, 2, 7, 1, 13, P.white); // a bright edge on the left
+  r(c, 15, 7, 1, 14, P.mist); // the shaded right side
+  r(c, 1, 11, 16, 6, P.blue); // label
+  r(c, 1, 11, 16, 1, P.sky);
+  r(c, 1, 16, 16, 1, P.deep);
+  // MILK in white, hand-set so the M is a full 5 pixels wide and doesn't read as H.
+  const word = ['100010101000101', '110110101000101', '101010101000110', '100010101000101', '100010101110101'];
+  word.forEach((row, y) => [...row].forEach((on, x) => on === '1' && r(c, 2 + x, 12 + y, 1, 1, P.white)));
+  r(c, 3, 19, 12, 1, P.mist); // the moulded base
+  r(c, 4, 8, 2, 1, P.ice); // a glint
 }
 
 function bread(c: Ctx): void {
@@ -371,6 +374,20 @@ function grandma(c: Ctx): void {
   r(c, 24, 6, 2, 4, P.orange);
 }
 
+/** An orange traffic cone, w (odd) wide at the base, with a white stripe. */
+function cone(c: Ctx, x: number, y: number, w: number): void {
+  const h = w + 4;
+  const mid = x + (w - 1) / 2;
+  for (let k = 0; k < h - 2; k++) {
+    const half = Math.min((w - 1) / 2, Math.floor(k / 2));
+    const stripe = k === Math.floor((h - 2) / 2) || k === Math.floor((h - 2) / 2) + 1;
+    r(c, mid - half, y + k, half * 2 + 1, 1, stripe ? P.white : P.orange);
+    r(c, mid + half, y + k, 1, 1, stripe ? P.mist : P.rust);
+  }
+  r(c, x - 1, y + h - 2, w + 2, 2, P.orange); // the base
+  r(c, x - 1, y + h - 1, w + 2, 1, P.rust);
+}
+
 function puddle(c: Ctx): void {
   // 28 x 20 spilled milk, the carton that did it, and a wet floor sign nobody reads.
   const rows: [number, number][] = [[7, 10], [4, 16], [2, 20], [1, 22], [1, 22], [1, 22], [2, 20], [3, 18], [5, 14], [8, 8]];
@@ -382,11 +399,8 @@ function puddle(c: Ctx): void {
   box(c, 12, 9, 8, 5, P.blue, P.sky, P.deep); // the carton, on its side
   r(c, 12, 10, 8, 2, P.white);
   r(c, 20, 10, 2, 3, P.white);
-  box(c, 21, 0, 7, 12, P.gold, P.lemon, P.amber); // WET FLOOR
-  r(c, 24, 2, 1, 5, P.ink);
-  r(c, 24, 8, 1, 2, P.ink);
-  r(c, 21, 12, 1, 2, P.amber);
-  r(c, 27, 12, 1, 2, P.amber);
+  cone(c, 21, 0, 7); // traffic cones round it, as in the concept art. Nobody reads them.
+  cone(c, 0, 4, 5);
 }
 
 function coupon(c: Ctx): void {
@@ -408,23 +422,30 @@ function snackCakes(c: Ctx): void {
 }
 
 function floorTile(c: Ctx): void {
-  // Supermarket floor, shown at 2x: a peach and cream checkerboard with soft grout.
-  for (const [x, y, col] of [[0, 0, P.peach], [16, 16, P.peach], [16, 0, P.white], [0, 16, P.white]] as const) {
-    r(c, x, y, 16, 16, col);
-    r(c, x + 2, y + 2, 3, 1, P.white); // a shine on each tile
-    r(c, x + 2, y + 3, 1, 1, P.white);
+  // Supermarket floor, shown at 2x: big salmon tiles with pale grout, as in the concept art.
+  // Every other tile is a shade lighter, with a few scuffs from carts that came before.
+  r(c, 0, 0, 32, 32, P.skin);
+  for (const [x, y] of [[16, 0], [0, 16]] as const) {
+    for (let j = 0; j < 15; j++) for (let i = 0; i < 15; i++) if (BAYER4[((j & 3) << 2) | (i & 3)] < 0.3) r(c, x + i, y + j, 1, 1, P.peach);
   }
-  r(c, 15, 0, 1, 32, P.skin);
-  r(c, 31, 0, 1, 32, P.skin);
-  r(c, 0, 15, 32, 1, P.skin);
-  r(c, 0, 31, 32, 1, P.skin);
+  for (const [x, y] of [[0, 0], [16, 16]] as const) {
+    r(c, x + 2, y + 2, 3, 1, P.peach); // a shine on the darker tiles
+    r(c, x + 2, y + 3, 1, 1, P.peach);
+  }
+  r(c, 21, 6, 3, 1, P.tan); // scuffs
+  r(c, 6, 23, 2, 1, P.tan);
+  r(c, 9, 10, 1, 1, P.tan);
+  r(c, 15, 0, 1, 32, P.peach); // grout
+  r(c, 31, 0, 1, 32, P.peach);
+  r(c, 0, 15, 32, 1, P.peach);
+  r(c, 0, 31, 32, 1, P.peach);
 }
 
 function shelfSide(c: Ctx, flip: boolean): void {
   // 22 x 64 shelving unit seen from above, the aisle on its right (or left, flipped): light grey
   // shelves stocked with bright labelled goods, a white shelf edge with red price tags.
   const R = (x: number, y: number, w: number, h: number, col: string): void => r(c, flip ? 22 - x - w : x, y, w, h, col);
-  R(0, 0, 22, 64, P.mist);
+  R(0, 0, 22, 64, P.steel);
   // Milk cartons: blue with white tops.
   for (let y = 1; y < 15; y += 5) for (let x = 2; x < 17; x += 5) (R(x, y, 4, 4, P.blue), R(x, y, 4, 1, P.white), R(x + 3, y + 1, 1, 3, P.deep));
   // Cans: red, gold and green lids with a shine.
@@ -435,11 +456,29 @@ function shelfSide(c: Ctx, flip: boolean): void {
   for (let y = 33; y < 47; y += 3) (R(2, y, 15, 2, boxes[(y / 3) % 4]), R(2, y, 2, 2, P.white));
   // Juice bottles: amber with green caps.
   for (let y = 49; y < 63; y += 5) for (let x = 2; x < 17; x += 5) (R(x, y, 4, 4, P.amber), R(x + 1, y + 1, 2, 2, P.green), R(x, y, 1, 1, P.lemon));
-  for (const y of [15, 31, 47, 63]) R(0, y, 18, 1, P.steel); // uprights
-  R(17, 0, 1, 64, P.steel);
+  for (const y of [15, 31, 47, 63]) R(0, y, 18, 1, P.heather); // uprights
+  R(17, 0, 1, 64, P.heather);
   R(18, 0, 3, 64, P.white); // shelf edge
   R(21, 0, 1, 64, P.steel);
   for (const y of [6, 22, 38, 54]) R(18, y, 3, 3, P.red); // price tags
+}
+
+/* ---------- HUD icons ---------- */
+
+function iconMilk(c: Ctx): void {
+  // 10 x 12: a tiny gallon jug for the HUD count.
+  r(c, 3, 0, 4, 2, P.blue);
+  r(c, 4, 0, 2, 1, P.sky);
+  box(c, 0, 2, 10, 10, P.white, P.white, P.mist);
+  r(c, 0, 5, 10, 3, P.sky);
+}
+
+function iconBread(c: Ctx): void {
+  // 12 x 9: a tiny loaf for the HUD count.
+  r(c, 1, 0, 10, 1, P.butter);
+  r(c, 0, 1, 12, 8, P.butter);
+  r(c, 0, 6, 12, 3, P.tan);
+  r(c, 2, 1, 4, 1, P.peach);
 }
 
 /* ---------- Intro set ---------- */
@@ -648,6 +687,8 @@ export function bakeAll(scene: Phaser.Scene): void {
   bake(scene, 'grandma', 26, 36, grandma);
   bake(scene, 'puddle', 28, 20, puddle);
   bake(scene, 'coupon', 18, 11, coupon);
+  bake(scene, 'icon-milk', 10, 12, iconMilk);
+  bake(scene, 'icon-bread', 12, 9, iconBread);
   bake(scene, 'snack', 18, 13, snackCakes);
   bake(scene, 'floor', 32, 32, floorTile);
   bake(scene, 'shelf-side', 22, 64, (c) => shelfSide(c, false));
